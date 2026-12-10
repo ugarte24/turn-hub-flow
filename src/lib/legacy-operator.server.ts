@@ -554,8 +554,7 @@ export async function getOperatorState(supabase: Db, userId: string) {
         .from("tickets")
         .select(recentSelect)
         .eq("day", today)
-        .order("created_at", { ascending: false })
-        .limit(20),
+        .order("created_at", { ascending: false }),
       supabase.from("user_roles").select("role").eq("user_id", userId),
       supabase.auth.getUser(),
     ]);

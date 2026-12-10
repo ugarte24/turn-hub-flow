@@ -4,6 +4,7 @@
   var pollTimer = null;
   var lastIdlePeers = [];
   var lastHandoffLabel = "Pasar a operador";
+  var lastDayTickets = [];
 
   function $(id) {
     return document.getElementById(id);
@@ -225,29 +226,71 @@
       show($("handoff-overlay"), false);
     }
 
+    lastDayTickets = state.dayTickets || state.recent || [];
+    renderDayTable();
+  }
+
+  function compactCode(s) {
+    return String(s || "").toLowerCase().replace(/[\s-]/g, "");
+  }
+
+  function ticketCodeMatches(code, query) {
+    var q = compactCode(query);
+    if (!q) return true;
+    var raw = compactCode(code);
+    if (raw.indexOf(q) !== -1) return true;
+    var codeLetters = raw.replace(/\d+$/, "");
+    var codeNumMatch = raw.match(/\d+$/);
+    var codeNum = codeNumMatch ? String(parseInt(codeNumMatch[0], 10)) : "0";
+    var qLetters = q.replace(/\d+$/, "");
+    var qNumMatch = q.match(/\d+$/);
+    var qNum = qNumMatch ? String(parseInt(qNumMatch[0], 10)) : "";
+    if (!qNum) return codeLetters.indexOf(qLetters) !== -1;
+    if (codeNum !== qNum && codeNum.indexOf(qNum) === -1) return false;
+    return !qLetters || codeLetters.indexOf(qLetters) !== -1;
+  }
+
+  function renderDayTable() {
     var tbody = $("day-tbody");
     var emptyEl = $("day-empty");
     var wrap = $("day-table-wrap");
+    var countEl = $("day-count");
+    var searchEl = $("day-search");
+    if (!tbody) return;
     tbody.innerHTML = "";
-    var dayTickets = state.dayTickets || state.recent || [];
+    var query = searchEl ? searchEl.value : "";
+    var all = lastDayTickets || [];
+    var dayTickets = [];
+    var i;
+    for (i = 0; i < all.length; i++) {
+      if (ticketCodeMatches(all[i].code, query)) dayTickets.push(all[i]);
+    }
+    if (countEl) {
+      countEl.textContent = compactCode(query)
+        ? (dayTickets.length + " de " + all.length + " turnos")
+        : (all.length + " turno" + (all.length === 1 ? "" : "s") + " de hoy");
+    }
     if (!dayTickets.length) {
       show(emptyEl, true);
+      emptyEl.textContent = all.length === 0
+        ? "Sin turnos hoy"
+        : ("No hay un turno que coincida con “" + (query || "").trim() + "”");
       show(wrap, false);
-    } else {
-      show(emptyEl, false);
-      show(wrap, true);
-      for (var i = 0; i < dayTickets.length; i++) {
-        var t = dayTickets[i];
-        var pill = statusPill(t.status, t.transfer_to);
-        var tr = document.createElement("tr");
-        if (t.preferential) tr.className = "prio";
-        tr.innerHTML =
-          "<td class=\"col-code\">" + escapeHtml(t.code || "—") + "</td>" +
-          "<td>" + escapeHtml(t.procedure || "—") + "</td>" +
-          "<td><span class=\"pill " + pill.cls + "\">" + escapeHtml(pill.label) + "</span></td>" +
-          "<td class=\"col-muted\">" + escapeHtml(t.service_point || "—") + "</td>";
-        tbody.appendChild(tr);
-      }
+      return;
+    }
+    show(emptyEl, false);
+    show(wrap, true);
+    for (i = 0; i < dayTickets.length; i++) {
+      var t = dayTickets[i];
+      var pill = statusPill(t.status, t.transfer_to);
+      var tr = document.createElement("tr");
+      if (t.preferential) tr.className = "prio";
+      tr.innerHTML =
+        "<td class=\"col-code\">" + escapeHtml(t.code || "—") + "</td>" +
+        "<td>" + escapeHtml(t.procedure || "—") + "</td>" +
+        "<td><span class=\"pill " + pill.cls + "\">" + escapeHtml(pill.label) + "</span></td>" +
+        "<td class=\"col-muted\">" + escapeHtml(t.service_point || "—") + "</td>";
+      tbody.appendChild(tr);
     }
   }
 
@@ -330,6 +373,10 @@
   bindClick("menu-close", function () { setMenuOpen(false); });
   bindClick("menu-backdrop", function () { setMenuOpen(false); });
   bindClick("refresh-btn", function () { refresh(); });
+  var daySearch = $("day-search");
+  if (daySearch) {
+    daySearch.oninput = function () { renderDayTable(); };
+  }
 
   $("login-form").onsubmit = function (e) {
     e.preventDefault();

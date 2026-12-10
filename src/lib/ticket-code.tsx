@@ -9,6 +9,23 @@ export function formatTicketCode(code: string | null | undefined): string {
   return `${m[1].toUpperCase()}${parseInt(m[2], 10)}`;
 }
 
+/** Busca por V39, V-039, v 39 o solo 39. */
+export function ticketCodeMatches(code: string | null | undefined, query: string): boolean {
+  const q = query.trim().toLowerCase().replace(/[\s-]/g, "");
+  if (!q) return true;
+  if (!code) return false;
+  const raw = code.toLowerCase().replace(/[\s-]/g, "");
+  const formatted = formatTicketCode(code).toLowerCase().replace(/[\s-]/g, "");
+  if (formatted.includes(q) || raw.includes(q)) return true;
+  const codeLetters = formatted.replace(/\d+$/, "");
+  const codeNum = (formatted.match(/\d+$/)?.[0] ?? "").replace(/^0+/, "") || "0";
+  const qLetters = q.replace(/\d+$/, "");
+  const qNum = (q.match(/\d+$/)?.[0] ?? "").replace(/^0+/, "");
+  if (!qNum) return codeLetters.includes(qLetters);
+  if (codeNum !== qNum && !codeNum.includes(qNum)) return false;
+  return !qLetters || codeLetters.includes(qLetters);
+}
+
 /** Lectura para voz TTS: V6 → "ve seis" (no "uve"). */
 export function speakTicketCode(code: string | null | undefined): string {
   const formatted = formatTicketCode(code);

@@ -519,11 +519,36 @@ input:focus {
   float: right;
 }
 
+.day-search {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.3;
+  border: 1px solid #b9cfc4;
+  border-radius: 8px;
+  background: #f7faf8;
+  color: #1a2e28;
+  box-sizing: border-box;
+}
+.day-search:focus {
+  outline: none;
+  border-color: #1b7f5a;
+  background: #fff;
+}
+.day-count {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #5a7368;
+}
+
 .table-wrap {
   clear: both;
   border: 1px solid #d5e3dc;
   border-radius: 12px;
-  overflow: hidden;
+  overflow: auto;
+  max-height: 420px;
   background: #fff;
 }
 .day-table {
@@ -532,6 +557,8 @@ input:focus {
   font-size: 13px;
 }
 .day-table th {
+  position: sticky;
+  top: 0;
   background: #eef4f1;
   text-align: left;
   font-size: 11px;

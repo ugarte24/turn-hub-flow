@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatTicketCode, TicketCodeView } from "@/lib/ticket-code";
+import { formatTicketCode, TicketCodeView, ticketCodeMatches } from "@/lib/ticket-code";
 import {
   ensureDesktopNotifyPermission,
   getDesktopNotifyPermission,
@@ -30,7 +30,7 @@ import {
 } from "@/lib/desktop-notify";
 import { toast } from "sonner";
 import {
-  PhoneCall, RefreshCcw, UserX, CheckCircle2, Building2, ArrowRightLeft, Undo2, Bell, Banknote, Users,
+  PhoneCall, RefreshCcw, UserX, CheckCircle2, Building2, ArrowRightLeft, Undo2, Bell, Banknote, Users, Search,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/operator")({
@@ -73,6 +73,7 @@ function OperatorPage() {
   const qc = useQueryClient();
   const [notifyPerm, setNotifyPerm] = useState<DesktopNotifyPermission>(() => getDesktopNotifyPermission());
   const [handoffOpen, setHandoffOpen] = useState(false);
+  const [ticketQuery, setTicketQuery] = useState("");
   const justCalledNextRef = useRef(false);
   const skipIncomingHandoffToastRef = useRef(true);
   const lastCallingIdRef = useRef<string | null>(null);
@@ -307,7 +308,11 @@ function OperatorPage() {
     return list.filter((t) => t.status === "waiting" && t.transfer_to == null).length;
   }, [tickets.data, spKind, spId]);
 
-  const dayTickets = ((tickets.data as TicketRow[] | undefined) ?? []).slice(0, 20);
+  const allDayTickets = (tickets.data as TicketRow[] | undefined) ?? [];
+  const dayTickets = useMemo(
+    () => allDayTickets.filter((t) => ticketCodeMatches(t.code, ticketQuery)),
+    [tickets.data, ticketQuery],
+  );
 
   useEffect(() => {
     const id = myCalling?.id ?? null;
@@ -515,12 +520,34 @@ function OperatorPage() {
       )}
 
       <div>
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">Cola del día</h2>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">Cola del día</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {ticketQuery.trim()
+                ? `${dayTickets.length} de ${allDayTickets.length} turno${allDayTickets.length === 1 ? "" : "s"}`
+                : `${allDayTickets.length} turno${allDayTickets.length === 1 ? "" : "s"} de hoy`}
+            </p>
+          </div>
+          <label className="relative block w-full sm:max-w-xs">
+            <span className="sr-only">Buscar por número de ticket</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={ticketQuery}
+              onChange={(e) => setTicketQuery(e.target.value)}
+              placeholder="Buscar por número (ej. V39)"
+              className="h-11 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none ring-primary/30 placeholder:text-muted-foreground focus:border-primary focus:ring-2"
+            />
+          </label>
+        </div>
 
-        <div className="mt-3 space-y-2 md:hidden">
+        <div className="mt-3 max-h-[min(70vh,40rem)] space-y-2 overflow-y-auto md:hidden">
           {dayTickets.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-              Sin turnos hoy
+              {allDayTickets.length === 0
+                ? "Sin turnos hoy"
+                : `No hay un turno que coincida con “${ticketQuery.trim()}”`}
             </p>
           ) : (
             dayTickets.map((t) => (
@@ -543,9 +570,9 @@ function OperatorPage() {
           )}
         </div>
 
-        <div className="mt-3 hidden overflow-hidden rounded-2xl border border-border bg-card md:block">
+        <div className="mt-3 hidden max-h-[min(70vh,40rem)] overflow-auto rounded-2xl border border-border bg-card md:block">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+            <thead className="sticky top-0 bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-2">Turno</th>
                 <th className="px-4 py-2">Trámite</th>
@@ -554,7 +581,15 @@ function OperatorPage() {
               </tr>
             </thead>
             <tbody>
-              {dayTickets.map((t) => (
+              {dayTickets.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    {allDayTickets.length === 0
+                      ? "Sin turnos hoy"
+                      : `No hay un turno que coincida con “${ticketQuery.trim()}”`}
+                  </td>
+                </tr>
+              ) : dayTickets.map((t) => (
                 <tr key={t.id} className={`border-t ${t.preferential ? "border-sky-200 bg-sky-50" : "border-border"}`}>
                   <td className={`px-4 py-2 font-ticket font-bold ${t.preferential ? "text-sky-600" : ""}`}>
                     <TicketCodeView code={t.code} />
