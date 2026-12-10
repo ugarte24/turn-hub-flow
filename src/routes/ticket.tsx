@@ -13,6 +13,7 @@ import {
   submitTicketRating,
 } from "@/lib/sigat.functions";
 import { TicketCodeView } from "@/lib/ticket-code";
+import { DayQueue } from "@/components/day-queue";
 
 export const Route = createFileRoute("/ticket")({
   head: () => ({ meta: [{ title: "Sacar turno — SIGAT" }] }),
@@ -75,6 +76,14 @@ function TicketPage() {
     // Solo al montar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (step === "boot") return;
+    if (typeof window === "undefined" || window.location.hash !== "#cola") return;
+    window.setTimeout(() => {
+      document.getElementById("cola")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }, [step]);
 
   const generateKeyRef = useRef<string | null>(null);
 
@@ -193,6 +202,12 @@ function TicketPage() {
             <ExistingTicket t={ticket} onCancel={() => cancel.mutate()} loading={cancel.isPending} onView={() => setStep("ticket")} />
           )}
         </div>
+
+        {step !== "boot" && (
+          <div className="mt-4 rounded-3xl border border-white/10 bg-card p-5 shadow-elegant md:p-8">
+            <DayQueue highlightCode={ticket?.code} />
+          </div>
+        )}
       </div>
     </div>
   );

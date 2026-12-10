@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Clock, Monitor, ArrowRight } from "lucide-react";
+import { Clock, Monitor, ArrowRight, ListOrdered } from "lucide-react";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 export const Route = createFileRoute("/")({
@@ -27,7 +27,15 @@ function CitizenLanding() {
             >
               Sacar turno
             </Link>
-            <p className="mt-3 text-sm text-white/70 md:mt-4">Tocá el botón para comenzar</p>
+            <Link
+              to="/ticket"
+              hash="cola"
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/35 bg-white/10 px-6 py-3.5 text-base font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 md:w-auto"
+            >
+              <ListOrdered className="h-5 w-5" />
+              Ver cola del día
+            </Link>
+            <p className="mt-3 text-sm text-white/70 md:mt-4">Tocá el botón para comenzar o consultá tu número</p>
           </div>
         </div>
       </header>

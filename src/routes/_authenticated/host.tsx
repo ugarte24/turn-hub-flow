@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Ban, CheckCircle2, Printer, TicketPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAreas, fetchProcedures, type Area, type Procedure } from "@/lib/sigat-queries";
+import { DayQueue } from "@/components/day-queue";
 import { cancelTicketAsStaff, generateTicketAsStaff } from "@/lib/sigat.functions";
 import { formatTicketCode, formatTicketCodeHtml, TicketCodeView } from "@/lib/ticket-code";
 import { todayLaPaz } from "@/lib/date";
@@ -487,6 +488,10 @@ function HostForm({ userId }: { userId: string }) {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-border bg-card p-4 md:p-6">
+        <DayQueue highlightCode={lastTicket?.code} />
       </div>
 
       {lastTicket && (

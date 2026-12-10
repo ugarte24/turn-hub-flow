@@ -57,6 +57,30 @@ export async function fetchTodayTickets() {
   return data ?? [];
 }
 
+/** Cola pública del día: sin CI ni datos internos. */
+export type PublicDayTicket = {
+  id: string;
+  code: string;
+  status: string;
+  preferential?: boolean | null;
+  transfer_to?: string | null;
+  procedure?: { name: string } | null;
+  service_point?: { name: string } | null;
+};
+
+export async function fetchPublicDayTickets() {
+  const today = todayLaPaz();
+  const { data } = await supabase
+    .from("tickets")
+    .select(
+      "id, code, status, preferential, transfer_to, procedure:procedures(name), service_point:service_points!service_point_id(name)",
+    )
+    .eq("day", today)
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  return (data ?? []) as PublicDayTicket[];
+}
+
 /** Pantalla TV: solo estados visibles y columnas mínimas (menos egress). */
 export async function fetchDisplayTickets() {
   const today = todayLaPaz();
