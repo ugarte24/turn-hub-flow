@@ -20,7 +20,7 @@ type SP = {
   kind?: "standard" | "ruat" | "counter" | "cashier";
 };
 type AreaOpt = { id: string; name: string; sort_order: number };
-type ProcOpt = { id: string; area_id: string; name: string };
+type ProcOpt = { id: string; area_id: string; name: string; active?: boolean };
 
 const KIND_LABEL: Record<string, string> = {
   standard: "General",
@@ -215,7 +215,7 @@ function SPForm({
             <label className="text-sm font-medium">Trámites atendidos</label>
             <div className="mt-2 max-h-48 space-y-3 overflow-auto rounded-lg border border-border p-2 sm:max-h-60">
               {sortedAreas.map((area) => {
-                const areaProcs = procs.filter((p) => p.area_id === area.id);
+                const areaProcs = procs.filter((p) => p.area_id === area.id && p.active !== false);
                 if (areaProcs.length === 0) return null;
                 return (
                   <div key={area.id}>
@@ -247,7 +247,10 @@ function SPForm({
         </div>
         <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border p-4 sm:flex-row sm:justify-end">
           <button type="button" onClick={onCancel} className="rounded-lg border border-border px-4 py-2.5 text-sm">Cancelar</button>
-          <button type="button" onClick={() => onSave({ name, active, kind, operatorId, procedureIds: pids })} disabled={loading || !name.trim()}
+          <button type="button" onClick={() => {
+            const visible = new Set(procs.filter((p) => p.active !== false).map((p) => p.id));
+            onSave({ name, active, kind, operatorId, procedureIds: pids.filter((id) => visible.has(id)) });
+          }} disabled={loading || !name.trim()}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-elegant disabled:opacity-50">
             <Save className="h-4 w-4" /> {loading ? "Guardando..." : "Guardar"}
           </button>

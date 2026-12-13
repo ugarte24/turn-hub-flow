@@ -34,7 +34,14 @@ function Page() {
   });
   const delProc = useMutation({
     mutationFn: async (id: string) => delProcFn({ data: { id } }),
-    onSuccess: () => { toast.success("Trámite eliminado"); qc.invalidateQueries(); },
+    onSuccess: (res) => {
+      toast.success(
+        res?.deactivated
+          ? "Hay turnos con este trámite: se ocultó para que ya no salga al sacar turno."
+          : "Trámite eliminado",
+      );
+      qc.invalidateQueries();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const upsertAr = useMutation({
@@ -119,7 +126,13 @@ function Page() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => confirm("¿Eliminar?") && delProc.mutate(p.id)}
+                      onClick={() =>
+                        confirm(
+                          p.active
+                            ? "¿Quitar este trámite? Si ya hay turnos emitidos, se ocultará (no se borra el historial)."
+                            : "¿Eliminar este trámite oculto? Solo se borra si no hay turnos asociados.",
+                        ) && delProc.mutate(p.id)
+                      }
                       className="rounded-md border border-destructive/40 p-2 text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

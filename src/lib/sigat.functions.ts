@@ -1037,8 +1037,20 @@ export const deleteProcedure = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
     if (!isAdmin) throw new Error("Solo administradores");
-    await supabase.from("procedures").delete().eq("id", data.id);
-    return { ok: true };
+
+    const { count } = await supabase
+      .from("tickets")
+      .select("*", { count: "exact", head: true })
+      .eq("procedure_id", data.id);
+    if ((count ?? 0) > 0) {
+      const { error } = await supabase.from("procedures").update({ active: false }).eq("id", data.id);
+      if (error) throw new Error(error.message);
+      return { ok: true, deactivated: true as const };
+    }
+
+    const { error } = await supabase.from("procedures").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, deactivated: false as const };
   });
 
 // ---------- ADMIN: reset counters ----------
