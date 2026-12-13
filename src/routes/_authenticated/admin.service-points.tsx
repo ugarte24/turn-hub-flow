@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchAllAreas, fetchAllProcedures, fetchServicePoints, fetchServicePointProcedures } from "@/lib/sigat-queries";
@@ -50,6 +50,7 @@ function ServicePointsPage() {
   const ops = useQuery({ queryKey: ["users"], queryFn: () => listFn() });
 
   const [editing, setEditing] = useState<SP | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   const areaName = (areaId: string) =>
     (areas.data ?? []).find((a) => a.id === areaId)?.name ?? "Área";
@@ -76,6 +77,11 @@ function ServicePointsPage() {
   const currentProcIds = (id?: string) =>
     (spp.data ?? []).filter((r) => r.service_point_id === id).map((r) => r.procedure_id);
 
+  const visibleSps = useMemo(
+    () => (sps.data ?? []).filter((sp) => showInactive || sp.active),
+    [sps.data, showInactive],
+  );
+
   return (
     <div className="p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -92,8 +98,22 @@ function ServicePointsPage() {
         </button>
       </div>
 
+      <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={showInactive}
+          onChange={(e) => setShowInactive(e.target.checked)}
+        />
+        Mostrar puestos inactivos
+      </label>
+
       <div className="mt-5 grid gap-3 md:mt-6 md:grid-cols-2 md:gap-4">
-        {(sps.data ?? []).map((sp) => {
+        {visibleSps.length === 0 && (
+          <p className="col-span-full text-sm text-muted-foreground">
+            {showInactive ? "No hay puestos cargados." : "No hay puestos activos."}
+          </p>
+        )}
+        {visibleSps.map((sp) => {
           const pids = currentProcIds(sp.id);
           const operator = ((ops.data as { id: string; full_name: string }[] | undefined) ?? [])
             .find((o) => o.id === sp.operator_id);
@@ -120,14 +140,19 @@ function ServicePointsPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1">
-                {(procs.data ?? []).filter((p) => pids.includes(p.id)).map((p) => (
-                  <span key={p.id} className="rounded-full bg-accent px-2 py-0.5 text-xs">
-                    <span className="font-semibold">{areaName(p.area_id)}</span>
-                    <span className="text-muted-foreground"> · </span>
-                    {p.name}
-                  </span>
-                ))}
-                {pids.length === 0 && <span className="text-xs text-muted-foreground">Sin trámites asignados</span>}
+                {(() => {
+                  const visibleProcs = (procs.data ?? []).filter((p) => pids.includes(p.id) && p.active !== false);
+                  if (visibleProcs.length === 0) {
+                    return <span className="text-xs text-muted-foreground">Sin trámites asignados</span>;
+                  }
+                  return visibleProcs.map((p) => (
+                    <span key={p.id} className="rounded-full bg-accent px-2 py-0.5 text-xs">
+                      <span className="font-semibold">{areaName(p.area_id)}</span>
+                      <span className="text-muted-foreground"> · </span>
+                      {p.name}
+                    </span>
+                  ));
+                })()}
               </div>
             </div>
           );
@@ -140,7 +165,8 @@ function ServicePointsPage() {
           initialProcIds={currentProcIds(editing.id || undefined)}
           areas={areas.data ?? []}
           procs={procs.data ?? []}
-          operators={(ops.data as { id: string; full_name: string }[] | undefined) ?? []}
+          operators={((ops.data as { id: string; full_name: string; active?: boolean }[] | undefined) ?? [])
+            .filter((o) => o.active !== false || o.id === editing.operator_id)}
           onCancel={() => setEditing(null)}
           onSave={(v) => upsert.mutate({ ...v, id: editing.id || undefined })}
           loading={upsert.isPending}
