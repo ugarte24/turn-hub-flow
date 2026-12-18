@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchOperatorTickets, fetchServicePoints } from "@/lib/sigat-queries";
+import { fetchOperatorTickets, fetchServicePointProcedures, fetchServicePoints } from "@/lib/sigat-queries";
 import {
   callNextTicket,
   handoffTicketToOperator,
@@ -40,6 +40,7 @@ export const Route = createFileRoute("/_authenticated/operator")({
 
 type TicketRow = {
   id: string; code: string; ci: string; status: string;
+  procedure_id?: string;
   created_at: string; called_at: string | null;
   area?: { name: string } | null; procedure?: { name: string } | null;
   service_point_id: string | null; operator_id: string | null;
@@ -79,6 +80,7 @@ function OperatorPage() {
   const lastCallingIdRef = useRef<string | null>(null);
 
   const sps = useQuery({ queryKey: ["service_points"], queryFn: fetchServicePoints, staleTime: 60_000 });
+  const spp = useQuery({ queryKey: ["spp"], queryFn: fetchServicePointProcedures, staleTime: 60_000 });
   const tickets = useQuery({
     queryKey: ["today_tickets"],
     queryFn: fetchOperatorTickets,
@@ -286,7 +288,17 @@ function OperatorPage() {
   const queueCount = useMemo(() => {
     const list = (tickets.data as TicketRow[] | undefined) ?? [];
     if (spKind === "counter") {
-      return list.filter((t) => t.status === "waiting" && t.transfer_to === "counter").length;
+      const mine = new Set(
+        (spp.data ?? [])
+          .filter((r) => r.service_point_id === spId)
+          .map((r) => r.procedure_id),
+      );
+      return list.filter((t) =>
+        t.status === "waiting" && (
+          t.transfer_to === "counter"
+          || (t.transfer_to == null && !!t.procedure_id && mine.has(t.procedure_id))
+        ),
+      ).length;
     }
     if (spKind === "cashier") {
       return list.filter((t) =>
@@ -306,7 +318,7 @@ function OperatorPage() {
       ).length;
     }
     return list.filter((t) => t.status === "waiting" && t.transfer_to == null).length;
-  }, [tickets.data, spKind, spId]);
+  }, [tickets.data, spKind, spId, spp.data]);
 
   const allDayTickets = (tickets.data as TicketRow[] | undefined) ?? [];
   const dayTickets = useMemo(

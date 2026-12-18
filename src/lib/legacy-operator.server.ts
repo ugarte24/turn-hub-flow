@@ -160,17 +160,31 @@ export async function callNextForOperator(supabase: Db, userId: string, serviceP
   }
 
   if (!next && kind === "counter") {
-    const { data: forCounter } = await supabase
+    const { data: transferred } = await supabase
       .from("tickets")
-      .select("id")
+      .select("id, preferential, created_at")
       .eq("status", "waiting")
       .eq("day", today)
-      .eq("transfer_to", "counter")
-      .order("preferential", { ascending: false })
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    next = forCounter;
+      .eq("transfer_to", "counter");
+    let direct: { id: string; preferential?: boolean | null; created_at: string }[] = [];
+    if (procIds.length > 0) {
+      const { data } = await supabase
+        .from("tickets")
+        .select("id, preferential, created_at")
+        .eq("status", "waiting")
+        .eq("day", today)
+        .in("procedure_id", procIds)
+        .is("transfer_to", null);
+      direct = data ?? [];
+    }
+    const merged = [...(transferred ?? []), ...direct].sort((a, b) => {
+      const ap = a.preferential ? 1 : 0;
+      const bp = b.preferential ? 1 : 0;
+      if (bp !== ap) return bp - ap;
+      return String(a.created_at).localeCompare(String(b.created_at));
+    });
+    next = merged[0] ? { id: merged[0].id } : null;
+    if (!next) return null;
   }
 
   if (!next && kind === "cashier") {
@@ -531,15 +545,15 @@ export async function getOperatorState(supabase: Db, userId: string) {
   const recentSelect =
     "id, code, status, preferential, transfer_to, procedure:procedures(name), service_point:service_points!service_point_id(name)";
 
-  const [{ data: waitingRows }, { data: myCallingRows }, { data: recentRows }, { data: roleRows }, { data: userData }] =
+  const [{ data: waitingRows }, { data: myCallingRows }, { data: recentRows }, { data: roleRows }, { data: userData }, { data: spProcRows }] =
     await Promise.all([
       spId
         ? supabase
             .from("tickets")
-            .select("id, status, transfer_to, origin_service_point_id, code")
+            .select("id, status, transfer_to, origin_service_point_id, code, procedure_id")
             .eq("day", today)
             .eq("status", "waiting")
-        : Promise.resolve({ data: [] as { id: string; status: string; transfer_to: string | null; origin_service_point_id: string | null; code: string }[] }),
+        : Promise.resolve({ data: [] as { id: string; status: string; transfer_to: string | null; origin_service_point_id: string | null; code: string; procedure_id: string | null }[] }),
       spId
         ? supabase
             .from("tickets")
@@ -557,6 +571,9 @@ export async function getOperatorState(supabase: Db, userId: string) {
         .order("created_at", { ascending: false }),
       supabase.from("user_roles").select("role").eq("user_id", userId),
       supabase.auth.getUser(),
+      spId
+        ? supabase.from("service_point_procedures").select("procedure_id").eq("service_point_id", spId)
+        : Promise.resolve({ data: [] as { procedure_id: string }[] }),
     ]);
 
   const waiting = waitingRows ?? [];
@@ -577,7 +594,12 @@ export async function getOperatorState(supabase: Db, userId: string) {
   let queueCount = 0;
   if (assigned) {
     if (kind === "counter") {
-      queueCount = waiting.filter((t) => t.transfer_to === "counter").length;
+      const mine = new Set((spProcRows ?? []).map((r) => r.procedure_id));
+      queueCount = waiting.filter(
+        (t) =>
+          t.transfer_to === "counter"
+          || (t.transfer_to == null && !!t.procedure_id && mine.has(t.procedure_id)),
+      ).length;
     } else if (kind === "cashier") {
       queueCount = waiting.filter(
         (t) => t.transfer_to === "cashier" || (t.transfer_to == null && /^C-/i.test(t.code)),
