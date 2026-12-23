@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -30,7 +30,7 @@ import {
 } from "@/lib/desktop-notify";
 import { toast } from "sonner";
 import {
-  PhoneCall, RefreshCcw, UserX, CheckCircle2, Building2, ArrowRightLeft, Undo2, Bell, Banknote, Users, Search,
+  PhoneCall, RefreshCcw, UserX, CheckCircle2, Building2, ArrowRightLeft, Undo2, Bell, Banknote, Users, Search, TicketPlus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/operator")({
@@ -394,21 +394,29 @@ function OperatorPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:space-y-6 md:p-10">
-      <div>
-        <p className="text-[10px] uppercase tracking-widest text-muted-foreground md:text-xs">Puesto de atención</p>
-        <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{assignedSp.name}</h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {spKind === "ruat"
-            ? (isJefeDesk(assignedSp.name)
-              ? "Jefe de Recaudaciones — puede derivar a ventanilla o caja"
-              : "Operador RUAT — puede derivar a ventanilla o caja")
-            : spKind === "counter" ? "Ventanilla — puede derivar a caja o devolver al origen"
-              : spKind === "cashier" ? "Caja — puede devolver al origen (RUAT o Jefe)"
-                : "Puesto general"}
-        </p>
-        {!assignedSp.active && (
-          <p className="mt-1 text-sm text-destructive">Este puesto está inactivo.</p>
-        )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-[10px] uppercase tracking-widest text-muted-foreground md:text-xs">Puesto de atención</p>
+          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{assignedSp.name}</h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {spKind === "ruat"
+              ? (isJefeDesk(assignedSp.name)
+                ? "Jefe de Recaudaciones — puede derivar a ventanilla o caja"
+                : "Operador RUAT — puede derivar a ventanilla o caja")
+              : spKind === "counter" ? "Ventanilla — puede derivar a caja o devolver al origen"
+                : spKind === "cashier" ? "Caja — puede devolver al origen (RUAT o Jefe)"
+                  : "Puesto general"}
+          </p>
+          {!assignedSp.active && (
+            <p className="mt-1 text-sm text-destructive">Este puesto está inactivo.</p>
+          )}
+        </div>
+        <Link
+          to="/host"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-accent"
+        >
+          <TicketPlus className="h-4 w-4" /> Sacar turno
+        </Link>
       </div>
 
       {needsTransferNotify && notifyPerm !== "unsupported" && notifyPerm !== "granted" && (

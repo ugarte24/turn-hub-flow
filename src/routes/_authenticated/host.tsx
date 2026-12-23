@@ -211,7 +211,7 @@ function HostPage() {
 
   useEffect(() => {
     supabase.from("user_roles").select("role").eq("user_id", user.id).then(({ data }) => {
-      setAllowed((data ?? []).some((r) => r.role === "host" || r.role === "admin"));
+      setAllowed((data ?? []).some((r) => r.role === "host" || r.role === "admin" || r.role === "operator"));
     });
   }, [user.id]);
 
@@ -226,7 +226,7 @@ function HostPage() {
     return (
       <div className="p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-10">
         <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground md:p-8">
-          Tu cuenta no tiene el rol de Personal de apoyo. Pide al administrador que te lo asigne.
+          Tu cuenta no puede sacar turnos. Pide al administrador el rol de operador o de personal de apoyo.
         </div>
       </div>
     );

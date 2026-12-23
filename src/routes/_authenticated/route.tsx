@@ -47,7 +47,7 @@ function AuthLayout() {
 
   const nav = [
     ...(isOperator || isAdmin || roles.length === 0 ? [{ to: "/operator", label: "Mi puesto", icon: Radio }] : []),
-    ...(isHost || isAdmin ? [{ to: "/host", label: "Sacar turnos", icon: TicketPlus }] : []),
+    ...(isHost || isAdmin || isOperator ? [{ to: "/host", label: "Sacar turnos", icon: TicketPlus }] : []),
     ...(isAdmin
       ? [
           { to: "/admin", label: "Dashboard", icon: LayoutDashboard },

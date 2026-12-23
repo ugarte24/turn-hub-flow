@@ -129,11 +129,12 @@ export const generateTicketAsStaff = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const [{ data: isHost }, { data: isAdmin }] = await Promise.all([
+    const [{ data: isHost }, { data: isAdmin }, { data: isOperator }] = await Promise.all([
       supabase.rpc("has_role", { _user_id: userId, _role: "host" }),
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: userId, _role: "operator" }),
     ]);
-    if (!isHost && !isAdmin) throw new Error("Solo el personal de apoyo puede usar esta función");
+    if (!isHost && !isAdmin && !isOperator) throw new Error("Solo un operador o el personal de apoyo puede sacar turnos");
 
     // Sin _device_id: el mostrador puede generar varios turnos seguidos
     const { data: row, error } = await rpcGenerateTicket(supabase, {
@@ -169,11 +170,12 @@ export const cancelTicketAsStaff = createServerFn({ method: "POST" })
   .validator((d: { ticketId: string }) => z.object({ ticketId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const [{ data: isHost }, { data: isAdmin }] = await Promise.all([
+    const [{ data: isHost }, { data: isAdmin }, { data: isOperator }] = await Promise.all([
       supabase.rpc("has_role", { _user_id: userId, _role: "host" }),
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: userId, _role: "operator" }),
     ]);
-    if (!isHost && !isAdmin) throw new Error("Solo el personal de apoyo puede anular turnos");
+    if (!isHost && !isAdmin && !isOperator) throw new Error("Solo un operador o el personal de apoyo puede anular turnos");
 
     const { data: ticket, error: tErr } = await supabase
       .from("tickets")
