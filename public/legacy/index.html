@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SIGAT Operador (Win7)</title>
   <link rel="icon" href="/favicon.png" type="image/png" />
-  <link rel="stylesheet" href="/legacy/style.css?v=1.0.108" />
+  <link rel="stylesheet" href="/legacy/style.css?v=1.0.116" />
 </head>
 <body>
   <div id="boot-error" class="boot-error" style="display:none;margin:16px;padding:12px;background:#fdecea;border:1px solid #f0c2bc;color:#9a2f24;font-family:Tahoma,Arial,sans-serif;"></div>
@@ -21,7 +21,7 @@
             <p class="subtitle">Panel operador · Windows 7</p>
           </div>
           <p class="notice">
-            Panel operador para Windows 7: llamar, derivar, finalizar y ausente.
+            Panel operador para Windows 7: llamar, sacar turno, derivar, finalizar y ausente.
             Menú de administración (usuarios, puestos, TV) requiere Windows 10/11.
           </p>
           <form id="login-form" class="login-form">
@@ -77,6 +77,7 @@
             <h1 id="desk-title" class="desk-title">—</h1>
             <p id="desk-role" class="desk-role"></p>
             <p id="desk-inactive" class="desk-inactive" hidden>Este puesto está inactivo.</p>
+            <button id="issue-open-btn" type="button" class="btn btn-primary issue-open-btn">Sacar turno</button>
           </div>
 
           <div class="stats">
@@ -151,10 +152,38 @@
             </table>
           </div>
           <p id="day-empty" class="day-empty" hidden>Sin turnos hoy</p>
+
+          <div id="issue-overlay" class="handoff-overlay" hidden>
+            <div class="handoff-box issue-box">
+              <p class="handoff-title">Sacar turno</p>
+              <p class="handoff-hint">Elegí el área y el trámite del contribuyente.</p>
+              <div id="issue-form">
+                <p class="issue-label">Área</p>
+                <div id="issue-areas" class="issue-grid"></div>
+                <p id="issue-proc-label" class="issue-label" hidden>Trámite</p>
+                <div id="issue-procs" class="issue-procs" hidden></div>
+                <label class="issue-pref">
+                  <input id="issue-pref" type="checkbox" />
+                  Prioridad (tercera edad, discapacidad u otra)
+                </label>
+                <button id="issue-generate-btn" type="button" class="btn btn-primary btn-block" disabled>Generar turno</button>
+              </div>
+              <div id="issue-result" hidden>
+                <p class="issue-label">Número de turno</p>
+                <p id="issue-code" class="issue-code">—</p>
+                <p id="issue-meta" class="issue-meta"></p>
+                <button id="issue-print-btn" type="button" class="btn btn-block">Imprimir</button>
+                <button id="issue-cancel-btn" type="button" class="btn btn-danger btn-block">Anular turno</button>
+                <button id="issue-again-btn" type="button" class="btn btn-primary btn-block">Sacar otro</button>
+              </div>
+              <p id="issue-msg" class="msg" hidden></p>
+              <button id="issue-close-btn" type="button" class="btn btn-block">Cerrar</button>
+            </div>
+          </div>
         </main>
       </div>
     </section>
   </div>
-  <script src="/legacy/app.js?v=1.0.110"></script>
+  <script src="/legacy/app.js?v=1.0.116"></script>
 </body>
 </html>

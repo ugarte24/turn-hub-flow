@@ -705,6 +705,83 @@ input:focus {
   margin-bottom: 8px;
   text-align: left;
 }
+.issue-open-btn {
+  margin-top: 10px;
+}
+.issue-box {
+  max-width: 460px;
+}
+.issue-label {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #234a3c;
+}
+.issue-grid {
+  overflow: hidden;
+}
+.issue-chip {
+  float: left;
+  width: 48%;
+  margin: 0 1% 8px;
+  padding: 10px 8px;
+  border: 1px solid #b9cfc4;
+  border-radius: 8px;
+  background: #f7faf8;
+  color: #1a2e28;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.issue-chip.on {
+  background: #1b7f5a;
+  border-color: #1b7f5a;
+  color: #fff;
+}
+.issue-proc {
+  display: block;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border: 1px solid #b9cfc4;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a2e28;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.issue-proc.on {
+  border-color: #1b7f5a;
+  background: #e8f2ed;
+  font-weight: 700;
+}
+.issue-pref {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.issue-code {
+  margin: 4px 0 8px;
+  font-size: 42px;
+  font-weight: 800;
+  color: #145a42;
+  text-align: center;
+}
+.issue-meta {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #5a7368;
+  text-align: center;
+}
+#issue-result .btn {
+  margin-bottom: 8px;
+}
+#issue-generate-btn {
+  margin-top: 8px;
+}
+
 .handoff-peer strong {
   display: block;
 }

@@ -63,6 +63,127 @@ export async function requireUserId(supabase: Db): Promise<string | null> {
   return data.user.id;
 }
 
+export async function canIssueTickets(supabase: Db, userId: string): Promise<boolean> {
+  const [{ data: isHost }, { data: isAdmin }, { data: isOperator }] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "host" }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "operator" }),
+  ]);
+  if (isHost || isAdmin || isOperator) return true;
+  const assigned = await findAssignedServicePoint(supabase, userId);
+  return !!assigned;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function listTicketCatalog(supabase: Db) {
+  const [{ data: areas, error: aErr }, { data: procedures, error: pErr }] = await Promise.all([
+    supabase.from("areas").select("id, name, code, sort_order").eq("active", true).order("sort_order"),
+    supabase.from("procedures").select("id, area_id, name, sort_order").eq("active", true).order("sort_order"),
+  ]);
+  if (aErr) throw new Error(aErr.message);
+  if (pErr) throw new Error(pErr.message);
+  return {
+    areas: areas ?? [],
+    procedures: procedures ?? [],
+  };
+}
+
+export async function generateTicketLegacy(
+  supabase: Db,
+  userId: string,
+  input: { areaId: string; procedureId: string; preferential?: boolean; idempotencyKey: string },
+) {
+  if (!(await canIssueTickets(supabase, userId))) {
+    throw new Error("Solo un operador o el personal de apoyo puede sacar turnos");
+  }
+  if (!UUID_RE.test(input.areaId) || !UUID_RE.test(input.procedureId) || !UUID_RE.test(input.idempotencyKey)) {
+    throw new Error("Datos del turno inválidos");
+  }
+
+  const first = await supabase.rpc("generate_ticket", {
+    _ci: "",
+    _area_id: input.areaId,
+    _procedure_id: input.procedureId,
+    _created_by: userId,
+    _idempotency_key: input.idempotencyKey,
+  } as never);
+  let row = first.data;
+  let error = first.error;
+  if (error && /Could not find the function|PGRST202|schema cache|idempotency/i.test(error.message)) {
+    const retry = await supabase.rpc("generate_ticket", {
+      _ci: "",
+      _area_id: input.areaId,
+      _procedure_id: input.procedureId,
+      _created_by: userId,
+    } as never);
+    row = retry.data;
+    error = retry.error;
+  }
+  if (error) throw new Error(error.message);
+  const ticket = (Array.isArray(row) ? row[0] : row) as { id?: string; code?: string } | null;
+  if (!ticket?.id) throw new Error("No se pudo generar el turno");
+
+  if (input.preferential) {
+    const { error: prefErr } = await supabase
+      .from("tickets")
+      .update({ preferential: true } as never)
+      .eq("id", ticket.id);
+    if (prefErr) throw new Error(prefErr.message);
+  }
+
+  const { data: full, error: fetchError } = await supabase
+    .from("tickets")
+    .select("id, code, status, preferential, created_at, area:areas(name), procedure:procedures(name)")
+    .eq("id", ticket.id)
+    .single();
+  if (fetchError) throw new Error(fetchError.message);
+  const t = full as {
+    id: string;
+    code: string;
+    status: string;
+    preferential?: boolean | null;
+    created_at: string;
+    area?: { name?: string } | null;
+    procedure?: { name?: string } | null;
+  };
+  return {
+    id: t.id,
+    code: t.code,
+    displayCode: formatTicketCodeLegacy(t.code),
+    status: t.status,
+    preferential: !!t.preferential,
+    created_at: t.created_at,
+    area: t.area?.name ?? null,
+    procedure: t.procedure?.name ?? null,
+  };
+}
+
+export async function cancelTicketLegacyStaff(supabase: Db, userId: string, ticketId: string) {
+  if (!(await canIssueTickets(supabase, userId))) {
+    throw new Error("Solo un operador o el personal de apoyo puede anular turnos");
+  }
+  if (!UUID_RE.test(ticketId)) throw new Error("Ticket inválido");
+  const { data: ticket, error: tErr } = await supabase
+    .from("tickets")
+    .select("id, status, created_by, code")
+    .eq("id", ticketId)
+    .maybeSingle();
+  if (tErr || !ticket) throw new Error("Ticket no encontrado");
+  if ((ticket as { created_by?: string | null }).created_by !== userId) {
+    throw new Error("Solo podés anular turnos que generaste vos");
+  }
+  if (ticket.status !== "waiting") {
+    throw new Error("Solo se puede anular un turno que aún está en espera");
+  }
+  const { error } = await supabase.rpc("cancel_ticket", {
+    _ticket_id: ticketId,
+    _device_id: null,
+  } as never);
+  if (error) throw new Error(error.message);
+  return { ok: true, code: formatTicketCodeLegacy(ticket.code as string) };
+}
+
 function resolveSpKind(sp: { kind?: string | null; name: string }): "standard" | "ruat" | "counter" | "cashier" {
   if (sp.kind === "ruat" || sp.kind === "counter" || sp.kind === "cashier" || sp.kind === "standard") return sp.kind;
   const n = sp.name.toLowerCase();

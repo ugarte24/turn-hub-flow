@@ -5,6 +5,13 @@
   var lastIdlePeers = [];
   var lastHandoffLabel = "Pasar a operador";
   var lastDayTickets = [];
+  var catalogAreas = [];
+  var catalogProcs = [];
+  var issueAreaId = "";
+  var issueProcId = "";
+  var issueKey = "";
+  var lastIssued = null;
+  var issueBusy = false;
 
   function $(id) {
     return document.getElementById(id);
@@ -144,8 +151,8 @@
     if (isOperator) {
       items.push({ href: "/legacy/index.html", label: "Mi puesto", active: true });
     }
-    if (isHost || isAdmin) {
-      items.push({ href: "/host", label: "Sacar turnos", active: false });
+    if (isHost || isAdmin || isOperator) {
+      items.push({ href: "#sacar-turno", label: "Sacar turnos", active: false, issue: true });
     }
     if (isAdmin) {
       items.push({ href: "/admin", label: "Dashboard", active: false });
@@ -163,6 +170,14 @@
       a.className = "nav-link" + (item.active ? " active" : "");
       a.href = item.href;
       a.textContent = item.label;
+      if (item.issue) {
+        a.onclick = function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          setMenuOpen(false);
+          openIssue();
+          return false;
+        };
+      }
       nav.appendChild(a);
     }
   }
@@ -566,6 +581,218 @@
   });
   bindClick("handoff-close", function () {
     closeHandoff();
+  });
+
+  function newIssueKey() {
+    try {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    } catch (e) {}
+    var s = "";
+    var i;
+    for (i = 0; i < 32; i++) s += "0123456789abcdef".charAt(Math.floor(Math.random() * 16));
+    return s.slice(0, 8) + "-" + s.slice(8, 12) + "-4" + s.slice(13, 16) + "-a" + s.slice(17, 20) + "-" + s.slice(20);
+  }
+
+  function setIssueMsg(text, isError) {
+    var el = $("issue-msg");
+    if (!el) return;
+    if (!text) {
+      show(el, false);
+      return;
+    }
+    el.textContent = text;
+    el.style.background = isError ? "#fde8e6" : "#e8f2ed";
+    el.style.borderColor = isError ? "#e2a39c" : "#b8cfc4";
+    show(el, true);
+  }
+
+  function renderIssueAreas() {
+    var box = $("issue-areas");
+    if (!box) return;
+    box.innerHTML = "";
+    for (var i = 0; i < catalogAreas.length; i++) {
+      (function (area) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "issue-chip" + (issueAreaId === area.id ? " on" : "");
+        btn.textContent = area.name;
+        btn.onclick = function () {
+          issueAreaId = area.id;
+          issueProcId = "";
+          renderIssueAreas();
+          renderIssueProcs();
+        };
+        box.appendChild(btn);
+      })(catalogAreas[i]);
+    }
+  }
+
+  function renderIssueProcs() {
+    var label = $("issue-proc-label");
+    var box = $("issue-procs");
+    var gen = $("issue-generate-btn");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!issueAreaId) {
+      show(label, false);
+      show(box, false);
+      if (gen) gen.disabled = true;
+      return;
+    }
+    show(label, true);
+    show(box, true);
+    var any = false;
+    for (var i = 0; i < catalogProcs.length; i++) {
+      if (catalogProcs[i].area_id !== issueAreaId) continue;
+      any = true;
+      (function (proc) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "issue-proc" + (issueProcId === proc.id ? " on" : "");
+        btn.textContent = proc.name;
+        btn.onclick = function () {
+          issueProcId = proc.id;
+          renderIssueProcs();
+        };
+        box.appendChild(btn);
+      })(catalogProcs[i]);
+    }
+    if (!any) {
+      var empty = document.createElement("p");
+      empty.className = "handoff-empty";
+      empty.textContent = "No hay trámites activos en esta área.";
+      box.appendChild(empty);
+    }
+    if (gen) gen.disabled = !issueAreaId || !issueProcId || issueBusy;
+  }
+
+  function showIssueForm() {
+    show($("issue-form"), true);
+    show($("issue-result"), false);
+    lastIssued = null;
+    issueAreaId = "";
+    issueProcId = "";
+    issueKey = "";
+    var pref = $("issue-pref");
+    if (pref) pref.checked = false;
+    renderIssueAreas();
+    renderIssueProcs();
+  }
+
+  function showIssueResult(ticket) {
+    lastIssued = ticket;
+    show($("issue-form"), false);
+    show($("issue-result"), true);
+    $("issue-code").textContent = ticket.displayCode || ticket.code || "—";
+    var bits = [];
+    if (ticket.area) bits.push(ticket.area);
+    if (ticket.procedure) bits.push(ticket.procedure);
+    if (ticket.preferential) bits.push("Prioridad");
+    $("issue-meta").textContent = bits.join(" · ");
+  }
+
+  function openIssue() {
+    setIssueMsg("", false);
+    showIssueForm();
+    show($("issue-overlay"), true);
+    api("/api/legacy/catalog")
+      .then(function (data) {
+        catalogAreas = data.areas || [];
+        catalogProcs = data.procedures || [];
+        renderIssueAreas();
+        renderIssueProcs();
+      })
+      .catch(function (ex) {
+        setIssueMsg(ex.message || "No se pudieron cargar los trámites", true);
+      });
+  }
+
+  function closeIssue() {
+    show($("issue-overlay"), false);
+  }
+
+  function printIssued() {
+    if (!lastIssued) return;
+    var code = lastIssued.displayCode || lastIssued.code || "";
+    var w = window.open("", "_blank", "width=320,height=420");
+    if (!w) {
+      setIssueMsg("El navegador bloqueó la impresión. Permití ventanas emergentes.", true);
+      return;
+    }
+    w.document.write(
+      "<html><head><title>" + code + "</title></head><body style=\"font-family:Tahoma,Arial,sans-serif;text-align:center;padding:16px;\">" +
+      "<p>SIGAT</p>" +
+      "<p style=\"font-size:42px;font-weight:bold;margin:8px 0;\">" + code + "</p>" +
+      "<p>" + (lastIssued.area || "") + "</p>" +
+      "<p>" + (lastIssued.procedure || "") + "</p>" +
+      (lastIssued.preferential ? "<p>Prioridad</p>" : "") +
+      "</body></html>"
+    );
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
+  bindClick("issue-open-btn", function () { openIssue(); });
+  bindClick("issue-close-btn", function () { closeIssue(); });
+  bindClick("issue-again-btn", function () {
+    setIssueMsg("", false);
+    showIssueForm();
+  });
+  bindClick("issue-print-btn", function () { printIssued(); });
+  bindClick("issue-generate-btn", function () {
+    if (issueBusy || !issueAreaId || !issueProcId) return;
+    issueBusy = true;
+    var btn = $("issue-generate-btn");
+    if (btn) btn.disabled = true;
+    if (!issueKey) issueKey = newIssueKey();
+    var pref = $("issue-pref");
+    setIssueMsg("Generando...", false);
+    api("/api/legacy/generate-ticket", {
+      method: "POST",
+      body: {
+        areaId: issueAreaId,
+        procedureId: issueProcId,
+        preferential: !!(pref && pref.checked),
+        idempotencyKey: issueKey,
+      },
+    })
+      .then(function (data) {
+        issueKey = "";
+        showIssueResult(data.ticket || {});
+        setIssueMsg("Turno generado", false);
+        return api("/api/legacy/state");
+      })
+      .then(function (state) {
+        renderState(state);
+      })
+      .catch(function (ex) {
+        setIssueMsg(ex.message || "No se pudo generar el turno", true);
+      })
+      .then(function () {
+        issueBusy = false;
+        renderIssueProcs();
+      });
+  });
+  bindClick("issue-cancel-btn", function () {
+    if (!lastIssued || !lastIssued.id) return;
+    var code = lastIssued.displayCode || lastIssued.code || "";
+    if (!window.confirm("¿Anular el turno " + code + "? Solo si todavía está en espera.")) return;
+    api("/api/legacy/cancel-ticket", {
+      method: "POST",
+      body: { ticketId: lastIssued.id },
+    })
+      .then(function () {
+        setIssueMsg("Turno " + code + " anulado", false);
+        showIssueForm();
+        return api("/api/legacy/state");
+      })
+      .then(function (state) {
+        renderState(state);
+      })
+      .catch(function (ex) {
+        setIssueMsg(ex.message || "No se pudo anular", true);
+      });
   });
 
   // Si es celular, mandar a la app moderna
