@@ -3,7 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchDisplayTickets } from "@/lib/sigat-queries";
 import { speakTicketCode, TicketCodeView } from "@/lib/ticket-code";
-import { speakTvUtterance, DEFAULT_TV_VOICE, parseTvVoiceSettings, waitForSpeechVoices, type TvVoiceSettings } from "@/lib/tv-voice";
+import {
+  speakTvUtterance,
+  DEFAULT_TV_VOICE,
+  parseTvVoiceSettings,
+  waitForSpeechVoices,
+  type TvVoiceSettings,
+} from "@/lib/tv-voice";
 import { Volume2, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/display")({
@@ -12,7 +18,10 @@ export const Route = createFileRoute("/display")({
 });
 
 type TicketRow = {
-  id: string; code: string; status: string; called_at: string | null;
+  id: string;
+  code: string;
+  status: string;
+  called_at: string | null;
   created_at?: string;
   preferential?: boolean;
   area?: { name: string } | null;
@@ -93,7 +102,9 @@ let tvAudioCtx: AudioContext | null = null;
 
 function getTvAudioContext(): AudioContext | null {
   try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return null;
     if (!tvAudioCtx || tvAudioCtx.state === "closed") tvAudioCtx = new Ctx();
     return tvAudioCtx;
@@ -142,7 +153,9 @@ function playCallDing() {
       g.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.4);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   };
 
   if (ctx.state === "suspended") {
@@ -195,7 +208,11 @@ function waitSpeechIdle(maxMs = 25_000): Promise<void> {
         if (Date.now() - started > maxMs) {
           // Solo cortar si quedó colgado; nunca interrumpir un anuncio en curso
           if (busy && !speakInFlight) {
-            try { synth.cancel(); } catch { /* ignore */ }
+            try {
+              synth.cancel();
+            } catch {
+              /* ignore */
+            }
           }
           resolve();
           return;
@@ -296,7 +313,9 @@ function DisplayPage() {
       const synth = window.speechSynthesis;
       synth.getVoices();
       if (synth.paused) synth.resume();
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     const unlock = () => {
       void unlockTvAudio();
@@ -304,7 +323,9 @@ function DisplayPage() {
         const synth = window.speechSynthesis;
         if (synth.paused) synth.resume();
         synth.getVoices();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", unlock);
@@ -312,7 +333,9 @@ function DisplayPage() {
       try {
         const synth = window.speechSynthesis;
         if (synth.paused) synth.resume();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }, 8000);
     return () => {
       window.removeEventListener("pointerdown", unlock);
@@ -341,8 +364,10 @@ function DisplayPage() {
         .select("key, value")
         .in("key", ["tv_display", "sound"]);
       if (!mounted || !data) return;
-      const tvRow = data.find((r) => r.key === "tv_display")?.value as Record<string, unknown> | undefined;
-      const soundRow = data.find((r) => r.key === "sound")?.value as Record<string, unknown> | undefined;
+      const tvRow = data.find((r) => r.key === "tv_display")?.value as
+        Record<string, unknown> | undefined;
+      const soundRow = data.find((r) => r.key === "sound")?.value as
+        Record<string, unknown> | undefined;
       tvVoiceConfig = parseTvVoiceSettings(soundRow);
       setTv({
         institution: String(tvRow?.institution || defaultTv.institution),
@@ -357,19 +382,20 @@ function DisplayPage() {
     loadSettings();
     const ticketsChannel = supabase
       .channel("tv-tickets")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, () => loadTickets())
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, () =>
+        loadTickets(),
+      )
       .subscribe();
     const settingsChannel = supabase
       .channel("tv-settings")
-      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () => loadSettings())
+      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, () =>
+        loadSettings(),
+      )
       .subscribe();
-    // Respaldo lento por si Realtime se desconecta (p. ej. WiFi inestable en la TV)
-    const pollFallback = setInterval(loadTickets, 60_000);
     return () => {
       mounted = false;
       supabase.removeChannel(ticketsChannel);
       supabase.removeChannel(settingsChannel);
-      clearInterval(pollFallback);
     };
   }, []);
 
@@ -450,125 +476,150 @@ function DisplayPage() {
   return (
     <div className="relative h-screen max-h-screen overflow-hidden bg-gradient-tv text-white">
       <div className="grid h-full grid-cols-1 md:grid-cols-[1.25fr_1fr]">
-      {/* Izquierda: cabecera + video horizontal + pie */}
-      <section className="flex min-h-0 flex-col border-b border-white/10 md:border-b-0 md:border-r md:border-white/10">
-        <header className="flex shrink-0 items-center gap-3 border-b border-white/10 bg-white/5 px-4 py-2.5 md:px-5 md:py-3">
-          <img src="/sigat-icon.png" alt="SIGAT" className="h-11 w-11 shrink-0 rounded-xl md:h-14 md:w-14" />
-          <div className="min-w-0">
-            <p className="text-lg font-extrabold uppercase tracking-[0.18em] text-primary-glow md:text-2xl lg:text-3xl">
-              {tv.institution || "Jefatura de Recaudaciones"}
-            </p>
-          </div>
-        </header>
-
-        <div className="flex min-h-0 flex-1 items-center justify-center bg-black/20 p-2 md:p-3">
-          {showVideo ? (
-            <div className="aspect-video w-full max-h-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-elegant">
-              <TvMedia source={tv.videoSource} url={tv.videoUrl} />
+        {/* Izquierda: cabecera + video horizontal + pie */}
+        <section className="flex min-h-0 flex-col border-b border-white/10 md:border-b-0 md:border-r md:border-white/10">
+          <header className="flex shrink-0 items-center gap-3 border-b border-white/10 bg-white/5 px-4 py-2.5 md:px-5 md:py-3">
+            <img
+              src="/sigat-icon.png"
+              alt="SIGAT"
+              className="h-11 w-11 shrink-0 rounded-xl md:h-14 md:w-14"
+            />
+            <div className="min-w-0">
+              <p className="text-lg font-extrabold uppercase tracking-[0.18em] text-primary-glow md:text-2xl lg:text-3xl">
+                {tv.institution || "Jefatura de Recaudaciones"}
+              </p>
             </div>
-          ) : (
-            <div className="flex aspect-video w-full max-h-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/20 bg-black/30">
-              <img src="/sigat-icon.png" alt="SIGAT" className="h-20 w-20 rounded-2xl opacity-80" />
-              <p className="text-white/50">Sin video configurado</p>
-            </div>
-          )}
-        </div>
+          </header>
 
-        <div className="flex shrink-0 flex-col border-t border-white/10 bg-white/5 px-3 py-2 md:px-4 md:py-2.5">
-          <h2 className="shrink-0 text-[10px] uppercase tracking-widest text-primary-glow md:text-xs">Siguientes turnos</h2>
-          <div className="mt-1.5">
-            {upcoming.length === 0 ? (
-              <p className="text-sm text-white/50">No hay turnos en espera</p>
+          <div className="flex min-h-0 flex-1 items-center justify-center bg-black/20 p-2 md:p-3">
+            {showVideo ? (
+              <div className="aspect-video w-full max-h-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-elegant">
+                <TvMedia source={tv.videoSource} url={tv.videoUrl} />
+              </div>
             ) : (
-              <ul className="flex flex-wrap gap-2">
-                {upcoming.map((t) => (
-                  <li
-                    key={t.id}
-                    className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5"
-                  >
-                    <span className={`font-ticket text-2xl font-bold leading-none md:text-3xl ${
-                      t.preferential ? "text-sky-300" : "text-white"
-                    }`}>
-                      <TicketCodeView code={t.code} />
-                    </span>
-                  </li>
-                ))}
-                {moreWaiting > 0 && (
-                  <li className="flex items-center rounded-lg border border-dashed border-primary-glow/40 bg-primary-glow/10 px-3 py-1.5">
-                    <span className="font-ticket text-2xl font-bold leading-none text-primary-glow md:text-3xl">
-                      +{moreWaiting}
-                    </span>
-                  </li>
-                )}
+              <div className="flex aspect-video w-full max-h-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/20 bg-black/30">
+                <img
+                  src="/sigat-icon.png"
+                  alt="SIGAT"
+                  className="h-20 w-20 rounded-2xl opacity-80"
+                />
+                <p className="text-white/50">Sin video configurado</p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 flex-col border-t border-white/10 bg-white/5 px-3 py-2 md:px-4 md:py-2.5">
+            <h2 className="shrink-0 text-[10px] uppercase tracking-widest text-primary-glow md:text-xs">
+              Siguientes turnos
+            </h2>
+            <div className="mt-1.5">
+              {upcoming.length === 0 ? (
+                <p className="text-sm text-white/50">No hay turnos en espera</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2">
+                  {upcoming.map((t) => (
+                    <li
+                      key={t.id}
+                      className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5"
+                    >
+                      <span
+                        className={`font-ticket text-2xl font-bold leading-none md:text-3xl ${
+                          t.preferential ? "text-sky-300" : "text-white"
+                        }`}
+                      >
+                        <TicketCodeView code={t.code} />
+                      </span>
+                    </li>
+                  ))}
+                  {moreWaiting > 0 && (
+                    <li className="flex items-center rounded-lg border border-dashed border-primary-glow/40 bg-primary-glow/10 px-3 py-1.5">
+                      <span className="font-ticket text-2xl font-bold leading-none text-primary-glow md:text-3xl">
+                        +{moreWaiting}
+                      </span>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Derecha: reloj + todos los turnos en atención */}
+        <section className="flex min-h-0 flex-col gap-2 overflow-hidden p-3 md:gap-3 md:p-4">
+          <div className="flex shrink-0 items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-primary-glow md:text-xs">
+              <Volume2 className="h-3.5 w-3.5" /> Turnos en atención
+            </div>
+            <div className="text-right">
+              <p className="font-mono text-xl font-extrabold leading-none text-primary-glow md:text-2xl">
+                {now.toLocaleTimeString("es-BO", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: false,
+                })}
+              </p>
+              <p className="mt-0.5 text-[10px] capitalize text-white/50 md:text-[11px]">
+                {now.toLocaleDateString("es-BO", {
+                  weekday: "long",
+                  day: "2-digit",
+                  month: "long",
+                })}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-2 md:p-3">
+            {attending.length === 0 ? (
+              <div className="flex flex-1 items-center justify-center">
+                <p className="text-center text-xl text-white/50 md:text-2xl">
+                  Sin turnos en atención
+                </p>
+              </div>
+            ) : (
+              <ul className={`flex min-h-0 flex-1 flex-col overflow-hidden ${attendingScale.gap}`}>
+                {attending.map((t) => {
+                  // Solo parpadea el turno que se está anunciando ahora
+                  const isAnimating = highlightId === t.id;
+                  return (
+                    <li
+                      key={t.id}
+                      className={`grid min-h-0 min-w-0 flex-1 items-center overflow-hidden rounded-2xl border ${attendingScale.row} ${
+                        isAnimating
+                          ? "border-primary-glow/70 bg-primary/25 animate-tv-call-burst"
+                          : "border-white/10 bg-white/5"
+                      }`}
+                    >
+                      <span
+                        className={`whitespace-nowrap font-ticket font-black leading-none ${attendingScale.code} ${
+                          t.preferential
+                            ? "text-sky-300 drop-shadow-[0_0_14px_rgba(125,211,252,0.45)]"
+                            : "text-amber-300 drop-shadow-[0_0_14px_rgba(251,191,36,0.55)]"
+                        } ${isAnimating ? "animate-tv-call-code-burst" : ""}`}
+                      >
+                        <TicketCodeView code={t.code} />
+                      </span>
+                      <span className="flex items-center justify-center">
+                        <ArrowRight
+                          className={`${attendingScale.arrow} ${
+                            t.preferential ? "text-sky-300/90" : "text-amber-300/90"
+                          }`}
+                          strokeWidth={3}
+                          aria-hidden
+                        />
+                      </span>
+                      <span
+                        className={`min-w-0 text-right font-bold uppercase leading-tight tracking-wide text-white/90 break-words ${attendingScale.desk}`}
+                      >
+                        {t.service_point?.name ?? "—"}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
-        </div>
-      </section>
-
-      {/* Derecha: reloj + todos los turnos en atención */}
-      <section className="flex min-h-0 flex-col gap-2 overflow-hidden p-3 md:gap-3 md:p-4">
-        <div className="flex shrink-0 items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-primary-glow md:text-xs">
-            <Volume2 className="h-3.5 w-3.5" /> Turnos en atención
-          </div>
-          <div className="text-right">
-            <p className="font-mono text-xl font-extrabold leading-none text-primary-glow md:text-2xl">
-              {now.toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}
-            </p>
-            <p className="mt-0.5 text-[10px] capitalize text-white/50 md:text-[11px]">
-              {now.toLocaleDateString("es-BO", { weekday: "long", day: "2-digit", month: "long" })}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-2 md:p-3">
-          {attending.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center">
-              <p className="text-center text-xl text-white/50 md:text-2xl">Sin turnos en atención</p>
-            </div>
-          ) : (
-            <ul className={`flex min-h-0 flex-1 flex-col overflow-hidden ${attendingScale.gap}`}>
-              {attending.map((t) => {
-                // Solo parpadea el turno que se está anunciando ahora
-                const isAnimating = highlightId === t.id;
-                return (
-                  <li
-                    key={t.id}
-                    className={`grid min-h-0 min-w-0 flex-1 items-center overflow-hidden rounded-2xl border ${attendingScale.row} ${
-                      isAnimating
-                        ? "border-primary-glow/70 bg-primary/25 animate-tv-call-burst"
-                        : "border-white/10 bg-white/5"
-                    }`}
-                  >
-                    <span
-                      className={`whitespace-nowrap font-ticket font-black leading-none ${attendingScale.code} ${
-                        t.preferential
-                          ? "text-sky-300 drop-shadow-[0_0_14px_rgba(125,211,252,0.45)]"
-                          : "text-amber-300 drop-shadow-[0_0_14px_rgba(251,191,36,0.55)]"
-                      } ${isAnimating ? "animate-tv-call-code-burst" : ""}`}
-                    >
-                      <TicketCodeView code={t.code} />
-                    </span>
-                    <span className="flex items-center justify-center">
-                      <ArrowRight
-                        className={`${attendingScale.arrow} ${
-                          t.preferential ? "text-sky-300/90" : "text-amber-300/90"
-                        }`}
-                        strokeWidth={3}
-                        aria-hidden
-                      />
-                    </span>
-                    <span className={`min-w-0 text-right font-bold uppercase leading-tight tracking-wide text-white/90 break-words ${attendingScale.desk}`}>
-                      {t.service_point?.name ?? "—"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </section>
+        </section>
       </div>
     </div>
   );
