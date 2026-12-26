@@ -7,6 +7,7 @@ import { Ban, CheckCircle2, Printer, TicketPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAreas, fetchProcedures, type Area, type Procedure } from "@/lib/sigat-queries";
 import { DayQueue } from "@/components/day-queue";
+import { useDayQueueSettingsQuery } from "@/lib/day-queue-settings";
 import { cancelTicketAsStaff, generateTicketAsStaff } from "@/lib/sigat.functions";
 import { formatTicketCode, formatTicketCodeHtml, TicketCodeView } from "@/lib/ticket-code";
 import { todayLaPaz } from "@/lib/date";
@@ -244,6 +245,8 @@ function HostForm({ userId }: { userId: string }) {
   const [lastTicket, setLastTicket] = useState<GeneratedTicket | null>(null);
   const [thermal, setThermal] = useState<ThermalPrinterSettings>(DEFAULT_THERMAL_PRINTER);
   const [printing, setPrinting] = useState(false);
+  const dayQueues = useDayQueueSettingsQuery();
+  const showDayQueue = dayQueues.ready && dayQueues.settings.host;
 
   useEffect(() => {
     void supabase.from("settings").select("*").then(({ data }) => {
@@ -490,9 +493,11 @@ function HostForm({ userId }: { userId: string }) {
         </div>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-border bg-card p-4 md:p-6">
-        <DayQueue highlightCode={lastTicket?.code} />
-      </div>
+      {showDayQueue ? (
+        <div className="mt-6 rounded-2xl border border-border bg-card p-4 md:p-6">
+          <DayQueue highlightCode={lastTicket?.code} />
+        </div>
+      ) : null}
 
       {lastTicket && (
         <div

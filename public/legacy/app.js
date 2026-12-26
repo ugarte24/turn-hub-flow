@@ -7,6 +7,7 @@
   var lastIdlePeers = [];
   var lastHandoffLabel = "Pasar a operador";
   var lastDayTickets = [];
+  var operatorDayQueueOn = true;
   var catalogAreas = [];
   var catalogProcs = [];
   var issueAreaId = "";
@@ -243,10 +244,20 @@
       show($("handoff-overlay"), false);
     }
 
-    if (state.dayTickets || state.recent) {
+    var wasDayQueueOn = operatorDayQueueOn;
+    if (typeof state.dayQueueEnabled === "boolean") {
+      operatorDayQueueOn = state.dayQueueEnabled;
+    }
+    show($("day-section"), operatorDayQueueOn);
+    if (!operatorDayQueueOn) {
+      lastDayTickets = [];
+      lastDayFetchAt = 0;
+    } else if (state.dayTickets || state.recent) {
       lastDayTickets = state.dayTickets || state.recent || [];
       lastDayFetchAt = Date.now();
       renderDayTable();
+    } else if (!wasDayQueueOn && deskIsOpen()) {
+      refresh(true);
     }
   }
 
@@ -366,7 +377,7 @@
     show($("view-login"), false);
     show($("view-desk"), true);
     setMenuOpen(false);
-    refresh(true);
+    refresh(operatorDayQueueOn);
     startPoll();
   }
 
@@ -392,7 +403,7 @@
   }
 
   function refreshDayIfNeeded() {
-    if (!getToken() || !deskIsOpen()) return;
+    if (!getToken() || !deskIsOpen() || !operatorDayQueueOn) return;
     if (Date.now() - lastDayFetchAt < 15000) {
       renderDayTable();
       return;
@@ -407,7 +418,7 @@
         stopPoll();
         return;
       }
-      refresh(true);
+      refresh(operatorDayQueueOn);
       startPoll();
     });
   }
@@ -442,7 +453,7 @@
   bindClick("menu-open", function () { setMenuOpen(true); });
   bindClick("menu-close", function () { setMenuOpen(false); });
   bindClick("menu-backdrop", function () { setMenuOpen(false); });
-  bindClick("refresh-btn", function () { refresh(true); });
+  bindClick("refresh-btn", function () { refresh(operatorDayQueueOn); });
   var daySearch = $("day-search");
   if (daySearch) {
     daySearch.oninput = function () { refreshDayIfNeeded(); };

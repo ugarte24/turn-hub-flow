@@ -95,6 +95,21 @@ export async function fetchDisplayTickets() {
   return data ?? [];
 }
 
+/** Operador sin la cola del día: solo turnos que el puesto necesita para atender. */
+export async function fetchOperatorDeskTickets() {
+  const today = todayLaPaz();
+  const { data } = await supabase
+    .from("tickets")
+    .select(
+      "id, code, ci, status, created_at, called_at, preferential, procedure_id, service_point_id, operator_id, origin_service_point_id, origin_operator_id, transfer_to, area:areas(name), procedure:procedures(name), service_point:service_points!service_point_id(name, kind)",
+    )
+    .eq("day", today)
+    .in("status", ["waiting", "calling", "in_service"])
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  return data ?? [];
+}
+
 /** Operador: columnas necesarias sin traer todo el registro. */
 export async function fetchOperatorTickets() {
   const today = todayLaPaz();

@@ -709,7 +709,17 @@ export async function getOperatorState(
   userId: string,
   opts?: { includeDayTickets?: boolean },
 ) {
-  const includeDayTickets = opts?.includeDayTickets === true;
+  const { data: dayQueueRow } = await supabase
+    .from("settings")
+    .select("value")
+    .eq("key", "day_queues")
+    .maybeSingle();
+  const dayQueueValue =
+    dayQueueRow?.value && typeof dayQueueRow.value === "object"
+      ? (dayQueueRow.value as Record<string, unknown>)
+      : {};
+  const dayQueueEnabled = dayQueueValue.operator !== false;
+  const includeDayTickets = opts?.includeDayTickets === true && dayQueueEnabled;
   const assigned = await findAssignedServicePoint(supabase, userId);
   const today = todayLaPaz();
   const spId = assigned?.id ?? null;
@@ -853,6 +863,7 @@ export async function getOperatorState(
       handoffLabel: handoffLabelForKind(kind),
     },
     idlePeers,
+    dayQueueEnabled,
     myCalling: myCalling
       ? {
           id: myCalling.id,

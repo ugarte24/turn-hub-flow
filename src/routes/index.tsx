@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Clock, Monitor, ArrowRight, ListOrdered } from "lucide-react";
 import { APP_VERSION_LABEL } from "@/lib/version";
+import { useDayQueueSettingsQuery } from "@/lib/day-queue-settings";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Sacar turno — SIGAT" }] }),
@@ -8,6 +9,9 @@ export const Route = createFileRoute("/")({
 });
 
 function CitizenLanding() {
+  const dayQueues = useDayQueueSettingsQuery();
+  const showDayQueue = dayQueues.ready && dayQueues.settings.citizen;
+
   return (
     <div className="min-h-dvh bg-background pb-[env(safe-area-inset-bottom)]">
       <header className="relative overflow-hidden bg-gradient-hero text-white">
@@ -27,15 +31,21 @@ function CitizenLanding() {
             >
               Sacar turno
             </Link>
-            <Link
-              to="/ticket"
-              hash="cola"
-              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/35 bg-white/10 px-6 py-3.5 text-base font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 md:w-auto"
-            >
-              <ListOrdered className="h-5 w-5" />
-              Ver cola del día
-            </Link>
-            <p className="mt-3 text-sm text-white/70 md:mt-4">Tocá el botón para comenzar o consultá tu número</p>
+            {showDayQueue ? (
+              <Link
+                to="/ticket"
+                hash="cola"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/35 bg-white/10 px-6 py-3.5 text-base font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 md:w-auto"
+              >
+                <ListOrdered className="h-5 w-5" />
+                Ver cola del día
+              </Link>
+            ) : null}
+            <p className="mt-3 text-sm text-white/70 md:mt-4">
+              {showDayQueue
+                ? "Tocá el botón para comenzar o consultá tu número"
+                : "Tocá el botón para comenzar"}
+            </p>
           </div>
         </div>
       </header>

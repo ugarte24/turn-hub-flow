@@ -4,10 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  fetchOperatorDeskTickets,
   fetchOperatorTickets,
   fetchServicePointProcedures,
   fetchServicePoints,
 } from "@/lib/sigat-queries";
+import { useDayQueueSettingsQuery } from "@/lib/day-queue-settings";
 import { isPageVisible } from "@/lib/page-visible";
 import {
   callNextTicket,
@@ -119,10 +121,13 @@ function OperatorPage() {
     queryFn: fetchServicePointProcedures,
     staleTime: 60_000,
   });
+  const dayQueues = useDayQueueSettingsQuery();
+  const showDayQueue = dayQueues.ready && dayQueues.settings.operator;
   const tickets = useQuery({
-    queryKey: ["today_tickets"],
-    queryFn: fetchOperatorTickets,
+    queryKey: ["today_tickets", showDayQueue ? "day" : "desk"],
+    queryFn: showDayQueue ? fetchOperatorTickets : fetchOperatorDeskTickets,
     staleTime: 30_000,
+    enabled: dayQueues.ready,
   });
 
   const callFn = useServerFn(callNextTicket);
@@ -640,6 +645,7 @@ function OperatorPage() {
         </div>
       )}
 
+      {showDayQueue ? (
       <div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -751,6 +757,7 @@ function OperatorPage() {
           </table>
         </div>
       </div>
+      ) : null}
 
       <Dialog open={handoffOpen} onOpenChange={setHandoffOpen}>
         <DialogContent className="max-w-md">

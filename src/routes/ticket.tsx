@@ -14,6 +14,7 @@ import {
 } from "@/lib/sigat.functions";
 import { TicketCodeView } from "@/lib/ticket-code";
 import { DayQueue } from "@/components/day-queue";
+import { useDayQueueSettingsQuery } from "@/lib/day-queue-settings";
 
 export const Route = createFileRoute("/ticket")({
   head: () => ({ meta: [{ title: "Sacar turno — SIGAT" }] }),
@@ -32,6 +33,8 @@ function TicketPage() {
   const [areaId, setAreaId] = useState<string | null>(null);
   const [procedureId, setProcedureId] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ActiveTicket | null>(null);
+  const dayQueues = useDayQueueSettingsQuery();
+  const showDayQueue = dayQueues.ready && dayQueues.settings.citizen;
 
   const areas = useQuery({ queryKey: ["areas"], queryFn: fetchAreas });
   const procs = useQuery({
@@ -78,12 +81,12 @@ function TicketPage() {
   }, []);
 
   useEffect(() => {
-    if (step === "boot") return;
+    if (step === "boot" || !showDayQueue) return;
     if (typeof window === "undefined" || window.location.hash !== "#cola") return;
     window.setTimeout(() => {
       document.getElementById("cola")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 80);
-  }, [step]);
+  }, [step, showDayQueue]);
 
   const generateKeyRef = useRef<string | null>(null);
 
@@ -203,11 +206,11 @@ function TicketPage() {
           )}
         </div>
 
-        {step !== "boot" && (
+        {step !== "boot" && showDayQueue ? (
           <div className="mt-4 rounded-3xl border border-white/10 bg-card p-5 shadow-elegant md:p-8">
             <DayQueue highlightCode={ticket?.code} />
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

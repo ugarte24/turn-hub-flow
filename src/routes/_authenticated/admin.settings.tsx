@@ -20,6 +20,7 @@ import {
   parseThermalPrinterSettings,
   type ThermalPrinterSettings,
 } from "@/lib/thermal-printer";
+import { parseDayQueueSettings } from "@/lib/day-queue-settings";
 
 export const Route = createFileRoute("/_authenticated/admin/settings")({
   head: () => ({ meta: [{ title: "Configuración — SIGAT" }] }),
@@ -51,6 +52,9 @@ function SettingsPage() {
   const [uploading, setUploading] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [thermal, setThermal] = useState<ThermalPrinterSettings>(DEFAULT_THERMAL_PRINTER);
+  const [queueOperator, setQueueOperator] = useState(true);
+  const [queueHost, setQueueHost] = useState(true);
+  const [queueCitizen, setQueueCitizen] = useState(false);
 
   useEffect(() => {
     QRCode.toDataURL(CITIZEN_QR_URL, { width: 512, margin: 2, errorCorrectionLevel: "M" })
@@ -72,6 +76,10 @@ function SettingsPage() {
       } | undefined;
       const sound = r.find((x) => x.key === "sound")?.value as Record<string, unknown> | undefined;
       const thermalRow = r.find((x) => x.key === "thermal_printer")?.value;
+      const queues = parseDayQueueSettings(r.find((x) => x.key === "day_queues")?.value);
+      setQueueOperator(queues.operator);
+      setQueueHost(queues.host);
+      setQueueCitizen(queues.citizen);
       if (hours?.start) setHoursStart(hours.start);
       if (hours?.end) setHoursEnd(hours.end);
       if (tv?.institution) setInstitution(tv.institution);
@@ -157,6 +165,14 @@ function SettingsPage() {
           autoCut: thermal.autoCut,
         },
       },
+      {
+        key: "day_queues",
+        value: {
+          operator: queueOperator,
+          host: queueHost,
+          citizen: queueCitizen,
+        },
+      },
     ];
     const { error } = await supabase.from("settings").upsert(updates);
     setLoading(false);
@@ -196,7 +212,7 @@ function SettingsPage() {
   return (
     <div className="p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:p-10">
       <h1 className="text-2xl font-extrabold md:text-3xl">Configuración</h1>
-      <p className="text-sm text-muted-foreground">Horarios, pantalla, video, sonidos, impresora térmica y QR</p>
+      <p className="text-sm text-muted-foreground">Horarios, pantalla, video, sonidos, impresora térmica, colas y QR</p>
 
       <div className="mt-5 grid gap-4 md:mt-6 md:grid-cols-2 md:gap-6">
         <Card title="Horario de atención">
@@ -204,6 +220,54 @@ function SettingsPage() {
             <Field label="Inicio"><input type="time" value={hoursStart} onChange={(e) => setHoursStart(e.target.value)} className="input" /></Field>
             <Field label="Fin"><input type="time" value={hoursEnd} onChange={(e) => setHoursEnd(e.target.value)} className="input" /></Field>
           </div>
+        </Card>
+        <Card title="Colas del día">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={queueOperator}
+              onChange={(e) => setQueueOperator(e.target.checked)}
+            />
+            <span>
+              Mostrar la cola del día en el operador
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Lista y búsqueda de turnos en el puesto de atención.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={queueHost}
+              onChange={(e) => setQueueHost(e.target.checked)}
+            />
+            <span>
+              Mostrar la cola del día en el mostrador
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Lista para quien saca turnos en recepción.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={queueCitizen}
+              onChange={(e) => setQueueCitizen(e.target.checked)}
+            />
+            <span>
+              Mostrar la cola del día en el celular
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Página donde el contribuyente saca su turno y busca su número.
+              </span>
+            </span>
+          </label>
+          <p className="flex items-start gap-2 rounded-lg bg-accent/50 p-3 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            Si una cola está apagada, esa pantalla deja de consultar la lista del día. Guardá los cambios para aplicar.
+          </p>
         </Card>
         <Card title="Pantalla TV — textos">
           <Field label="Institución"><input value={institution} onChange={(e) => setInstitution(e.target.value)} className="input" /></Field>
