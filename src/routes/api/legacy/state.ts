@@ -15,7 +15,8 @@ export const Route = createFileRoute("/api/legacy/state")({
           if ("error" in auth) return auth.error;
           const userId = await requireUserId(auth.supabase);
           if (!userId) return jsonError("Sesión inválida", 401);
-          const state = await getOperatorState(auth.supabase, userId);
+          const includeDayTickets = new URL(request.url).searchParams.get("day") === "1";
+          const state = await getOperatorState(auth.supabase, userId, { includeDayTickets });
           return Response.json(state);
         } catch (e) {
           return jsonError(e instanceof Error ? e.message : "Error al cargar", 500);

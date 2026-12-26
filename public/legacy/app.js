@@ -2,6 +2,8 @@
 (function () {
   var TOKEN_KEY = "sigat_legacy_token";
   var pollTimer = null;
+  var POLL_MS = 50000;
+  var lastDayFetchAt = 0;
   var lastIdlePeers = [];
   var lastHandoffLabel = "Pasar a operador";
   var lastDayTickets = [];
@@ -241,8 +243,11 @@
       show($("handoff-overlay"), false);
     }
 
-    lastDayTickets = state.dayTickets || state.recent || [];
-    renderDayTable();
+    if (state.dayTickets || state.recent) {
+      lastDayTickets = state.dayTickets || state.recent || [];
+      lastDayFetchAt = Date.now();
+      renderDayTable();
+    }
   }
 
   function compactCode(s) {
@@ -317,28 +322,57 @@
       .replace(/"/g, "&quot;");
   }
 
-  function showLogin() {
-    show($("view-login"), true);
-    show($("view-desk"), false);
-    setMenuOpen(false);
+  function deskIsOpen() {
+    var desk = $("view-desk");
+    return !!(desk && !desk.hasAttribute("hidden") && desk.style.display !== "none");
+  }
+
+  function pageIsVisible() {
+    return typeof document.hidden === "undefined" || !document.hidden;
+  }
+
+  function stopPoll() {
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
     }
   }
 
+  function startPoll() {
+    stopPoll();
+    if (!getToken() || !deskIsOpen() || !pageIsVisible()) return;
+    pollTimer = setInterval(function () {
+      if (!pageIsVisible()) return;
+      refresh(false);
+    }, POLL_MS);
+  }
+
+  function statePath(withDay) {
+    return withDay ? "/api/legacy/state?day=1" : "/api/legacy/state";
+  }
+
+  function loadState(withDay) {
+    return api(statePath(!!withDay));
+  }
+
+  function showLogin() {
+    show($("view-login"), true);
+    show($("view-desk"), false);
+    setMenuOpen(false);
+    stopPoll();
+  }
+
   function showDesk() {
     show($("view-login"), false);
     show($("view-desk"), true);
     setMenuOpen(false);
-    refresh();
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(refresh, 20_000);
+    refresh(true);
+    startPoll();
   }
 
-  function refresh() {
+  function refresh(withDay) {
     if (!getToken()) return;
-    api("/api/legacy/state")
+    loadState(withDay)
       .then(function (state) {
         renderState(state);
         if (!state.servicePoint) {
@@ -355,6 +389,27 @@
         }
         setMsg(err.message || "No se pudo actualizar", true);
       });
+  }
+
+  function refreshDayIfNeeded() {
+    if (!getToken() || !deskIsOpen()) return;
+    if (Date.now() - lastDayFetchAt < 15000) {
+      renderDayTable();
+      return;
+    }
+    refresh(true);
+  }
+
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      if (!getToken() || !deskIsOpen()) return;
+      if (!pageIsVisible()) {
+        stopPoll();
+        return;
+      }
+      refresh(true);
+      startPoll();
+    });
   }
 
   function currentTicketId() {
@@ -387,10 +442,11 @@
   bindClick("menu-open", function () { setMenuOpen(true); });
   bindClick("menu-close", function () { setMenuOpen(false); });
   bindClick("menu-backdrop", function () { setMenuOpen(false); });
-  bindClick("refresh-btn", function () { refresh(); });
+  bindClick("refresh-btn", function () { refresh(true); });
   var daySearch = $("day-search");
   if (daySearch) {
-    daySearch.oninput = function () { renderDayTable(); };
+    daySearch.oninput = function () { refreshDayIfNeeded(); };
+    daySearch.onfocus = function () { refreshDayIfNeeded(); };
   }
 
   $("login-form").onsubmit = function (e) {
@@ -432,14 +488,14 @@
         } else {
           setMsg("Llamando " + (data.ticket.displayCode || data.ticket.code), false);
         }
-        return api("/api/legacy/state");
+        return loadState(true);
       })
       .then(function (state) {
         renderState(state);
       })
       .catch(function (ex) {
         setMsg(ex.message || "Error al llamar", true);
-        return api("/api/legacy/state").then(function (state) {
+        return loadState(true).then(function (state) {
           renderState(state);
         }).catch(function () {});
       });
@@ -457,7 +513,7 @@
       body: { ticketId: id, status: status },
     })
       .then(function () {
-        return api("/api/legacy/state");
+        return loadState(true);
       })
       .then(function (state) {
         renderState(state);
@@ -494,7 +550,7 @@
       body: { ticketId: id, action: action },
     })
       .then(function () {
-        return api("/api/legacy/state");
+        return loadState(true);
       })
       .then(function (state) {
         renderState(state);
@@ -565,7 +621,7 @@
       body: { ticketId: id, targetServicePointId: targetServicePointId },
     })
       .then(function () {
-        return api("/api/legacy/state");
+        return loadState(true);
       })
       .then(function (state) {
         renderState(state);
@@ -761,7 +817,7 @@
         issueKey = "";
         showIssueResult(data.ticket || {});
         setIssueMsg("Turno generado", false);
-        return api("/api/legacy/state");
+        return loadState(true);
       })
       .then(function (state) {
         renderState(state);
@@ -785,7 +841,7 @@
       .then(function () {
         setIssueMsg("Turno " + code + " anulado", false);
         showIssueForm();
-        return api("/api/legacy/state");
+        return loadState(true);
       })
       .then(function (state) {
         renderState(state);

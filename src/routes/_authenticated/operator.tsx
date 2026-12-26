@@ -3,7 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchOperatorTickets, fetchServicePointProcedures, fetchServicePoints } from "@/lib/sigat-queries";
+import {
+  fetchOperatorTickets,
+  fetchServicePointProcedures,
+  fetchServicePoints,
+} from "@/lib/sigat-queries";
+import { isPageVisible } from "@/lib/page-visible";
 import {
   callNextTicket,
   handoffTicketToOperator,
@@ -30,7 +35,18 @@ import {
 } from "@/lib/desktop-notify";
 import { toast } from "sonner";
 import {
-  PhoneCall, RefreshCcw, UserX, CheckCircle2, Building2, ArrowRightLeft, Undo2, Bell, Banknote, Users, Search, TicketPlus,
+  PhoneCall,
+  RefreshCcw,
+  UserX,
+  CheckCircle2,
+  Building2,
+  ArrowRightLeft,
+  Undo2,
+  Bell,
+  Banknote,
+  Users,
+  Search,
+  TicketPlus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/operator")({
@@ -39,11 +55,17 @@ export const Route = createFileRoute("/_authenticated/operator")({
 });
 
 type TicketRow = {
-  id: string; code: string; ci: string; status: string;
+  id: string;
+  code: string;
+  ci: string;
+  status: string;
   procedure_id?: string;
-  created_at: string; called_at: string | null;
-  area?: { name: string } | null; procedure?: { name: string } | null;
-  service_point_id: string | null; operator_id: string | null;
+  created_at: string;
+  called_at: string | null;
+  area?: { name: string } | null;
+  procedure?: { name: string } | null;
+  service_point_id: string | null;
+  operator_id: string | null;
   origin_service_point_id?: string | null;
   origin_operator_id?: string | null;
   transfer_to?: "counter" | "origin" | "ruat" | "cashier" | null;
@@ -53,7 +75,13 @@ type TicketRow = {
 
 function resolveSpKind(sp: { kind?: string | null; name: string } | null | undefined) {
   if (!sp) return "standard" as const;
-  if (sp.kind === "ruat" || sp.kind === "counter" || sp.kind === "cashier" || sp.kind === "standard") return sp.kind;
+  if (
+    sp.kind === "ruat" ||
+    sp.kind === "counter" ||
+    sp.kind === "cashier" ||
+    sp.kind === "standard"
+  )
+    return sp.kind;
   const n = sp.name.toLowerCase();
   if (n.includes("ventanilla")) return "counter" as const;
   if (n.includes("caja")) return "cashier" as const;
@@ -72,15 +100,25 @@ function originReturnLabel(originName: string | null | undefined) {
 function OperatorPage() {
   const { user } = Route.useRouteContext();
   const qc = useQueryClient();
-  const [notifyPerm, setNotifyPerm] = useState<DesktopNotifyPermission>(() => getDesktopNotifyPermission());
+  const [notifyPerm, setNotifyPerm] = useState<DesktopNotifyPermission>(() =>
+    getDesktopNotifyPermission(),
+  );
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [ticketQuery, setTicketQuery] = useState("");
   const justCalledNextRef = useRef(false);
   const skipIncomingHandoffToastRef = useRef(true);
   const lastCallingIdRef = useRef<string | null>(null);
 
-  const sps = useQuery({ queryKey: ["service_points"], queryFn: fetchServicePoints, staleTime: 60_000 });
-  const spp = useQuery({ queryKey: ["spp"], queryFn: fetchServicePointProcedures, staleTime: 60_000 });
+  const sps = useQuery({
+    queryKey: ["service_points"],
+    queryFn: fetchServicePoints,
+    staleTime: 60_000,
+  });
+  const spp = useQuery({
+    queryKey: ["spp"],
+    queryFn: fetchServicePointProcedures,
+    staleTime: 60_000,
+  });
   const tickets = useQuery({
     queryKey: ["today_tickets"],
     queryFn: fetchOperatorTickets,
@@ -101,9 +139,11 @@ function OperatorPage() {
 
   const assignedSp = useMemo(() => {
     const points = sps.data ?? [];
-    return points.find((p) => p.operator_id === user.id && p.active)
-      ?? points.find((p) => p.operator_id === user.id)
-      ?? null;
+    return (
+      points.find((p) => p.operator_id === user.id && p.active) ??
+      points.find((p) => p.operator_id === user.id) ??
+      null
+    );
   }, [sps.data, user.id]);
 
   const spId = assignedSp?.id ?? null;
@@ -127,13 +167,19 @@ function OperatorPage() {
   }, [needsTransferNotify]);
 
   useEffect(() => {
+    const refreshIfVisible = () => {
+      if (!isPageVisible()) return;
+      void qc.invalidateQueries({ queryKey: ["today_tickets"] });
+    };
     const ch = supabase
       .channel("op-tickets")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, () => {
-        qc.invalidateQueries({ queryKey: ["today_tickets"] });
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, refreshIfVisible)
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      supabase.removeChannel(ch);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [qc]);
 
   // Detectar derivaciones por la cola (más fiable que el payload realtime old/new)
@@ -157,10 +203,10 @@ function OperatorPage() {
           body: `${formatTicketCode(t.code)} espera en cola de caja. Pulsa «Llamar siguiente».`,
         });
       } else if (
-        spKind === "ruat"
-        && t.transfer_to === "origin"
-        && spId
-        && t.origin_service_point_id === spId
+        spKind === "ruat" &&
+        t.transfer_to === "origin" &&
+        spId &&
+        t.origin_service_point_id === spId
       ) {
         relevant.push({
           key: `origin:${t.id}`,
@@ -221,8 +267,10 @@ function OperatorPage() {
   });
 
   const doUpdate = useMutation({
-    mutationFn: async (p: { id: string; status: "calling" | "in_service" | "finished" | "absent" | "cancelled" }) =>
-      upFn({ data: { ticketId: p.id, status: p.status } }),
+    mutationFn: async (p: {
+      id: string;
+      status: "calling" | "in_service" | "finished" | "absent" | "cancelled";
+    }) => upFn({ data: { ticketId: p.id, status: p.status } }),
     onSuccess: (_t, p) => {
       qc.invalidateQueries({ queryKey: ["today_tickets"] });
       if (p.status === "calling") toast.success("Llamado repetido en pantalla TV");
@@ -264,8 +312,14 @@ function OperatorPage() {
   });
 
   const doHandoff = useMutation({
-    mutationFn: async (p: { ticketId: string; targetServicePointId: string; targetLabel: string }) => {
-      const row = await handoffFn({ data: { ticketId: p.ticketId, targetServicePointId: p.targetServicePointId } });
+    mutationFn: async (p: {
+      ticketId: string;
+      targetServicePointId: string;
+      targetLabel: string;
+    }) => {
+      const row = await handoffFn({
+        data: { ticketId: p.ticketId, targetServicePointId: p.targetServicePointId },
+      });
       return { row, targetLabel: p.targetLabel };
     },
     onSuccess: ({ row, targetLabel }) => {
@@ -279,9 +333,13 @@ function OperatorPage() {
   });
 
   const myCalling = useMemo(
-    () => (tickets.data as TicketRow[] | undefined)?.find(
-      (t) => t.service_point_id === spId && t.operator_id === user.id && (t.status === "calling" || t.status === "in_service"),
-    ) ?? null,
+    () =>
+      (tickets.data as TicketRow[] | undefined)?.find(
+        (t) =>
+          t.service_point_id === spId &&
+          t.operator_id === user.id &&
+          (t.status === "calling" || t.status === "in_service"),
+      ) ?? null,
     [tickets.data, spId, user.id],
   );
 
@@ -289,32 +347,29 @@ function OperatorPage() {
     const list = (tickets.data as TicketRow[] | undefined) ?? [];
     if (spKind === "counter") {
       const mine = new Set(
-        (spp.data ?? [])
-          .filter((r) => r.service_point_id === spId)
-          .map((r) => r.procedure_id),
+        (spp.data ?? []).filter((r) => r.service_point_id === spId).map((r) => r.procedure_id),
       );
-      return list.filter((t) =>
-        t.status === "waiting" && (
-          t.transfer_to === "counter"
-          || (t.transfer_to == null && !!t.procedure_id && mine.has(t.procedure_id))
-        ),
+      return list.filter(
+        (t) =>
+          t.status === "waiting" &&
+          (t.transfer_to === "counter" ||
+            (t.transfer_to == null && !!t.procedure_id && mine.has(t.procedure_id))),
       ).length;
     }
     if (spKind === "cashier") {
-      return list.filter((t) =>
-        t.status === "waiting" && (
-          t.transfer_to === "cashier"
-          || (t.transfer_to == null && /^C-/i.test(t.code))
-        ),
+      return list.filter(
+        (t) =>
+          t.status === "waiting" &&
+          (t.transfer_to === "cashier" || (t.transfer_to == null && /^C-/i.test(t.code))),
       ).length;
     }
     if (spKind === "ruat" && spId) {
-      return list.filter((t) =>
-        t.status === "waiting" && (
-          (t.transfer_to === "origin" && t.origin_service_point_id === spId)
-          || t.transfer_to === "ruat"
-          || t.transfer_to == null
-        ),
+      return list.filter(
+        (t) =>
+          t.status === "waiting" &&
+          ((t.transfer_to === "origin" && t.origin_service_point_id === spId) ||
+            t.transfer_to === "ruat" ||
+            t.transfer_to == null),
       ).length;
     }
     return list.filter((t) => t.status === "waiting" && t.transfer_to == null).length;
@@ -360,15 +415,21 @@ function OperatorPage() {
   const returnOriginLabel = myCalling?.origin_service_point_id
     ? originReturnLabel(originDeskName)
     : "Derivar a RUAT / Jefe";
-  const returnOriginPendingLabel = myCalling?.origin_service_point_id ? "Devolviendo..." : "Derivando...";
+  const returnOriginPendingLabel = myCalling?.origin_service_point_id
+    ? "Devolviendo..."
+    : "Derivando...";
   const handoffLabel =
-    spKind === "counter" ? "Pasar a ventanilla"
-    : spKind === "cashier" ? "Pasar a caja"
-    : "Pasar a operador";
+    spKind === "counter"
+      ? "Pasar a ventanilla"
+      : spKind === "cashier"
+        ? "Pasar a caja"
+        : "Pasar a operador";
   const handoffEmpty =
-    spKind === "counter" ? "No hay ventanillas libres."
-    : spKind === "cashier" ? "No hay cajas libres."
-    : "No hay operadores libres del mismo tipo.";
+    spKind === "counter"
+      ? "No hay ventanillas libres."
+      : spKind === "cashier"
+        ? "No hay cajas libres."
+        : "No hay operadores libres del mismo tipo.";
 
   if (sps.isLoading) {
     return (
@@ -385,7 +446,8 @@ function OperatorPage() {
           <Building2 className="mx-auto h-10 w-10 text-muted-foreground" />
           <h1 className="mt-4 text-xl font-bold md:text-2xl">Sin puesto asignado</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Tu usuario no tiene un puesto de atención vinculado. Un administrador debe asignarte uno en la sección Puestos.
+            Tu usuario no tiene un puesto de atención vinculado. Un administrador debe asignarte uno
+            en la sección Puestos.
           </p>
         </div>
       </div>
@@ -396,15 +458,19 @@ function OperatorPage() {
     <div className="mx-auto max-w-4xl space-y-5 p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:space-y-6 md:p-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-[10px] uppercase tracking-widest text-muted-foreground md:text-xs">Puesto de atención</p>
+          <p className="text-[10px] uppercase tracking-widest text-muted-foreground md:text-xs">
+            Puesto de atención
+          </p>
           <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{assignedSp.name}</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             {spKind === "ruat"
-              ? (isJefeDesk(assignedSp.name)
+              ? isJefeDesk(assignedSp.name)
                 ? "Jefe de Recaudaciones — puede derivar a ventanilla o caja"
-                : "Operador RUAT — puede derivar a ventanilla o caja")
-              : spKind === "counter" ? "Ventanilla — puede derivar a caja o devolver al origen"
-                : spKind === "cashier" ? "Caja — puede devolver al origen (RUAT o Jefe)"
+                : "Operador RUAT — puede derivar a ventanilla o caja"
+              : spKind === "counter"
+                ? "Ventanilla — puede derivar a caja o devolver al origen"
+                : spKind === "cashier"
+                  ? "Caja — puede devolver al origen (RUAT o Jefe)"
                   : "Puesto general"}
           </p>
           {!assignedSp.active && (
@@ -466,38 +532,57 @@ function OperatorPage() {
           highlight
           priority={!!myCalling?.preferential}
         />
-        <Stat label="Estado" value={myCalling ? (myCalling.status === "calling" ? "Llamando" : "Atención") : "Libre"} />
+        <Stat
+          label="Estado"
+          value={myCalling ? (myCalling.status === "calling" ? "Llamando" : "Atención") : "Libre"}
+        />
       </div>
 
       {myCalling ? (
-        <div className={`rounded-2xl border-2 p-4 md:rounded-3xl md:p-8 ${
-          myCalling.preferential
-            ? "border-sky-400 bg-gradient-to-b from-sky-50 to-transparent"
-            : "border-primary/40 bg-gradient-to-b from-primary/5 to-transparent"
-        }`}>
+        <div
+          className={`rounded-2xl border-2 p-4 md:rounded-3xl md:p-8 ${
+            myCalling.preferential
+              ? "border-sky-400 bg-gradient-to-b from-sky-50 to-transparent"
+              : "border-primary/40 bg-gradient-to-b from-primary/5 to-transparent"
+          }`}
+        >
           <div className="text-center">
             <p className="text-[10px] uppercase tracking-widest text-muted-foreground md:text-xs">
               {myCalling.preferential ? "Ticket preferente" : "Ticket actual"}
             </p>
-            <p className={`mt-1 font-ticket text-6xl font-black leading-none md:mt-2 md:text-7xl ${
-              myCalling.preferential ? "text-sky-600" : "text-primary"
-            }`}>
+            <p
+              className={`mt-1 font-ticket text-6xl font-black leading-none md:mt-2 md:text-7xl ${
+                myCalling.preferential ? "text-sky-600" : "text-primary"
+              }`}
+            >
               <TicketCodeView code={myCalling.code} />
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-xs md:mt-3 md:gap-2 md:text-sm">
               {myCalling.preferential ? (
-                <span className="rounded-full bg-sky-100 px-2.5 py-1 font-medium text-sky-800 md:px-3">Prioridad</span>
+                <span className="rounded-full bg-sky-100 px-2.5 py-1 font-medium text-sky-800 md:px-3">
+                  Prioridad
+                </span>
               ) : null}
-              <span className="rounded-full bg-accent px-2.5 py-1 font-medium md:px-3">{myCalling.area?.name}</span>
-              <span className="rounded-full bg-accent px-2.5 py-1 font-medium md:px-3">{myCalling.procedure?.name}</span>
+              <span className="rounded-full bg-accent px-2.5 py-1 font-medium md:px-3">
+                {myCalling.area?.name}
+              </span>
+              <span className="rounded-full bg-accent px-2.5 py-1 font-medium md:px-3">
+                {myCalling.procedure?.name}
+              </span>
               {myCalling.ci ? (
-                <span className="rounded-full border border-border px-2.5 py-1 md:px-3">CI: {myCalling.ci}</span>
+                <span className="rounded-full border border-border px-2.5 py-1 md:px-3">
+                  CI: {myCalling.ci}
+                </span>
               ) : null}
             </div>
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 md:mt-6 md:grid-cols-3">
-            <ActionBtn onClick={() => doUpdate.mutate({ id: myCalling.id, status: "calling" })} icon={RefreshCcw} label="Repetir llamado" />
+            <ActionBtn
+              onClick={() => doUpdate.mutate({ id: myCalling.id, status: "calling" })}
+              icon={RefreshCcw}
+              label="Repetir llamado"
+            />
             {spKind === "ruat" && (
               <ActionBtn
                 onClick={() => doTransfer.mutate(myCalling.id)}
@@ -520,9 +605,24 @@ function OperatorPage() {
               />
             )}
             {spKind === "cashier" ? <div className="hidden md:block" aria-hidden /> : null}
-            <ActionBtn variant="handoff" onClick={() => setHandoffOpen(true)} icon={Users} label={handoffLabel} />
-            <ActionBtn variant="success" onClick={() => doUpdate.mutate({ id: myCalling.id, status: "finished" })} icon={CheckCircle2} label="Finalizar" />
-            <ActionBtn variant="warning" onClick={() => doUpdate.mutate({ id: myCalling.id, status: "absent" })} icon={UserX} label="Ausente" />
+            <ActionBtn
+              variant="handoff"
+              onClick={() => setHandoffOpen(true)}
+              icon={Users}
+              label={handoffLabel}
+            />
+            <ActionBtn
+              variant="success"
+              onClick={() => doUpdate.mutate({ id: myCalling.id, status: "finished" })}
+              icon={CheckCircle2}
+              label="Finalizar"
+            />
+            <ActionBtn
+              variant="warning"
+              onClick={() => doUpdate.mutate({ id: myCalling.id, status: "absent" })}
+              icon={UserX}
+              label="Ausente"
+            />
           </div>
         </div>
       ) : (
@@ -534,7 +634,8 @@ function OperatorPage() {
             disabled={callNext.isPending || !assignedSp.active}
             className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-primary px-6 py-4 text-base font-semibold text-primary-foreground shadow-elegant hover:brightness-105 disabled:opacity-50 md:w-auto md:rounded-full md:px-8 md:py-3.5 md:text-lg"
           >
-            <PhoneCall className="h-5 w-5" /> {callNext.isPending ? "Llamando..." : "Llamar siguiente"}
+            <PhoneCall className="h-5 w-5" />{" "}
+            {callNext.isPending ? "Llamando..." : "Llamar siguiente"}
           </button>
         </div>
       )}
@@ -542,7 +643,9 @@ function OperatorPage() {
       <div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">Cola del día</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">
+              Cola del día
+            </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {ticketQuery.trim()
                 ? `${dayTickets.length} de ${allDayTickets.length} turno${allDayTickets.length === 1 ? "" : "s"}`
@@ -571,20 +674,29 @@ function OperatorPage() {
             </p>
           ) : (
             dayTickets.map((t) => (
-              <div key={t.id} className={`rounded-2xl border px-3.5 py-3 ${
-                t.preferential ? "border-sky-300 bg-sky-50" : "border-border bg-card"
-              }`}>
+              <div
+                key={t.id}
+                className={`rounded-2xl border px-3.5 py-3 ${
+                  t.preferential ? "border-sky-300 bg-sky-50" : "border-border bg-card"
+                }`}
+              >
                 <div className="flex items-start justify-between gap-3">
-                  <span className={`font-ticket text-xl font-bold ${t.preferential ? "text-sky-600" : "text-primary"}`}>
+                  <span
+                    className={`font-ticket text-xl font-bold ${t.preferential ? "text-sky-600" : "text-primary"}`}
+                  >
                     <TicketCodeView code={t.code} />
                     {t.preferential ? (
-                      <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700">Prioridad</span>
+                      <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-sky-700">
+                        Prioridad
+                      </span>
                     ) : null}
                   </span>
                   <StatusPill s={t.status} transferTo={t.transfer_to} />
                 </div>
                 <p className="mt-1 text-sm font-medium leading-snug">{t.procedure?.name ?? "—"}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{t.service_point?.name ?? "Sin puesto"}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t.service_point?.name ?? "Sin puesto"}
+                </p>
               </div>
             ))
           )}
@@ -609,19 +721,32 @@ function OperatorPage() {
                       : `No hay un turno que coincida con “${ticketQuery.trim()}”`}
                   </td>
                 </tr>
-              ) : dayTickets.map((t) => (
-                <tr key={t.id} className={`border-t ${t.preferential ? "border-sky-200 bg-sky-50" : "border-border"}`}>
-                  <td className={`px-4 py-2 font-ticket font-bold ${t.preferential ? "text-sky-600" : ""}`}>
-                    <TicketCodeView code={t.code} />
-                    {t.preferential ? (
-                      <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-sky-700">Prioridad</span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-2">{t.procedure?.name}</td>
-                  <td className="px-4 py-2"><StatusPill s={t.status} transferTo={t.transfer_to} /></td>
-                  <td className="px-4 py-2 text-muted-foreground">{t.service_point?.name ?? "—"}</td>
-                </tr>
-              ))}
+              ) : (
+                dayTickets.map((t) => (
+                  <tr
+                    key={t.id}
+                    className={`border-t ${t.preferential ? "border-sky-200 bg-sky-50" : "border-border"}`}
+                  >
+                    <td
+                      className={`px-4 py-2 font-ticket font-bold ${t.preferential ? "text-sky-600" : ""}`}
+                    >
+                      <TicketCodeView code={t.code} />
+                      {t.preferential ? (
+                        <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-sky-700">
+                          Prioridad
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-2">{t.procedure?.name}</td>
+                    <td className="px-4 py-2">
+                      <StatusPill s={t.status} transferTo={t.transfer_to} />
+                    </td>
+                    <td className="px-4 py-2 text-muted-foreground">
+                      {t.service_point?.name ?? "—"}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -660,7 +785,9 @@ function OperatorPage() {
                     <span>
                       {peer.servicePointName}
                       {peer.operatorName && peer.operatorName !== peer.servicePointName ? (
-                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{peer.operatorName}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                          {peer.operatorName}
+                        </span>
                       ) : null}
                     </span>
                     <span className="text-xs text-muted-foreground">Libre</span>
@@ -675,29 +802,67 @@ function OperatorPage() {
   );
 }
 
-function Stat({ label, value, highlight, priority }: { label: string; value: React.ReactNode; highlight?: boolean; priority?: boolean }) {
+function Stat({
+  label,
+  value,
+  highlight,
+  priority,
+}: {
+  label: string;
+  value: React.ReactNode;
+  highlight?: boolean;
+  priority?: boolean;
+}) {
   return (
-    <div className={`rounded-xl border bg-card p-3 md:rounded-2xl md:p-5 ${
-      priority ? "border-sky-400 bg-sky-50" : highlight ? "border-primary/30 bg-primary/5" : "border-border"
-    }`}>
-      <p className="text-[9px] uppercase tracking-widest text-muted-foreground md:text-xs">{label}</p>
-      <p className={`mt-0.5 font-extrabold leading-none md:mt-1 ${
-        highlight ? `font-ticket text-2xl md:text-3xl ${priority ? "text-sky-600" : "text-primary"}` : "text-xl md:text-3xl"
-      }`}>
+    <div
+      className={`rounded-xl border bg-card p-3 md:rounded-2xl md:p-5 ${
+        priority
+          ? "border-sky-400 bg-sky-50"
+          : highlight
+            ? "border-primary/30 bg-primary/5"
+            : "border-border"
+      }`}
+    >
+      <p className="text-[9px] uppercase tracking-widest text-muted-foreground md:text-xs">
+        {label}
+      </p>
+      <p
+        className={`mt-0.5 font-extrabold leading-none md:mt-1 ${
+          highlight
+            ? `font-ticket text-2xl md:text-3xl ${priority ? "text-sky-600" : "text-primary"}`
+            : "text-xl md:text-3xl"
+        }`}
+      >
         {value}
       </p>
     </div>
   );
 }
 
-function ActionBtn({ onClick, icon: Icon, label, primary, variant }: { onClick: () => void; icon: React.ComponentType<{ className?: string }>; label: string; primary?: boolean; variant?: "success" | "warning" | "destructive" | "handoff" }) {
-  const cls =
-    primary ? "bg-gradient-primary text-primary-foreground shadow-elegant hover:brightness-105"
-    : variant === "success" ? "bg-success text-success-foreground hover:brightness-105"
-    : variant === "warning" ? "bg-warning text-warning-foreground hover:brightness-105"
-    : variant === "destructive" ? "bg-destructive text-destructive-foreground hover:brightness-105"
-    : variant === "handoff" ? "bg-indigo-200 text-indigo-900 hover:bg-indigo-300"
-    : "border border-border bg-background hover:bg-accent";
+function ActionBtn({
+  onClick,
+  icon: Icon,
+  label,
+  primary,
+  variant,
+}: {
+  onClick: () => void;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  primary?: boolean;
+  variant?: "success" | "warning" | "destructive" | "handoff";
+}) {
+  const cls = primary
+    ? "bg-gradient-primary text-primary-foreground shadow-elegant hover:brightness-105"
+    : variant === "success"
+      ? "bg-success text-success-foreground hover:brightness-105"
+      : variant === "warning"
+        ? "bg-warning text-warning-foreground hover:brightness-105"
+        : variant === "destructive"
+          ? "bg-destructive text-destructive-foreground hover:brightness-105"
+          : variant === "handoff"
+            ? "bg-indigo-200 text-indigo-900 hover:bg-indigo-300"
+            : "border border-border bg-background hover:bg-accent";
   return (
     <button
       type="button"
@@ -711,16 +876,32 @@ function ActionBtn({ onClick, icon: Icon, label, primary, variant }: { onClick: 
 
 function StatusPill({ s, transferTo }: { s: string; transferTo?: string | null }) {
   if (s === "waiting" && transferTo === "counter") {
-    return <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground md:text-xs">A ventanilla</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground md:text-xs">
+        A ventanilla
+      </span>
+    );
   }
   if (s === "waiting" && transferTo === "origin") {
-    return <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary md:text-xs">Vuelve al origen</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary md:text-xs">
+        Vuelve al origen
+      </span>
+    );
   }
   if (s === "waiting" && transferTo === "ruat") {
-    return <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary md:text-xs">A RUAT / Jefe</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary md:text-xs">
+        A RUAT / Jefe
+      </span>
+    );
   }
   if (s === "waiting" && transferTo === "cashier") {
-    return <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground md:text-xs">A caja</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground md:text-xs">
+        A caja
+      </span>
+    );
   }
   const map: Record<string, { label: string; cls: string }> = {
     waiting: { label: "En espera", cls: "bg-muted text-foreground" },
@@ -731,5 +912,11 @@ function StatusPill({ s, transferTo }: { s: string; transferTo?: string | null }
     cancelled: { label: "Cancelado", cls: "bg-destructive/10 text-destructive" },
   };
   const m = map[s] ?? { label: s, cls: "bg-muted" };
-  return <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium md:text-xs ${m.cls}`}>{m.label}</span>;
+  return (
+    <span
+      className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium md:text-xs ${m.cls}`}
+    >
+      {m.label}
+    </span>
+  );
 }

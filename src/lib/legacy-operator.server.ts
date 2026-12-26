@@ -37,7 +37,9 @@ export function publicSupabase() {
   });
 }
 
-export function userSupabaseFromRequest(request: Request): { supabase: Db; token: string } | { error: Response } {
+export function userSupabaseFromRequest(
+  request: Request,
+): { supabase: Db; token: string } | { error: Response } {
   const { url, key } = requireSupabaseUrlAndAnon();
   const authHeader = request.headers.get("authorization");
   if (!authHeader?.startsWith("Bearer ")) {
@@ -78,8 +80,16 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function listTicketCatalog(supabase: Db) {
   const [{ data: areas, error: aErr }, { data: procedures, error: pErr }] = await Promise.all([
-    supabase.from("areas").select("id, name, code, sort_order").eq("active", true).order("sort_order"),
-    supabase.from("procedures").select("id, area_id, name, sort_order").eq("active", true).order("sort_order"),
+    supabase
+      .from("areas")
+      .select("id, name, code, sort_order")
+      .eq("active", true)
+      .order("sort_order"),
+    supabase
+      .from("procedures")
+      .select("id, area_id, name, sort_order")
+      .eq("active", true)
+      .order("sort_order"),
   ]);
   if (aErr) throw new Error(aErr.message);
   if (pErr) throw new Error(pErr.message);
@@ -97,7 +107,11 @@ export async function generateTicketLegacy(
   if (!(await canIssueTickets(supabase, userId))) {
     throw new Error("Solo un operador o el personal de apoyo puede sacar turnos");
   }
-  if (!UUID_RE.test(input.areaId) || !UUID_RE.test(input.procedureId) || !UUID_RE.test(input.idempotencyKey)) {
+  if (
+    !UUID_RE.test(input.areaId) ||
+    !UUID_RE.test(input.procedureId) ||
+    !UUID_RE.test(input.idempotencyKey)
+  ) {
     throw new Error("Datos del turno inválidos");
   }
 
@@ -110,7 +124,10 @@ export async function generateTicketLegacy(
   } as never);
   let row = first.data;
   let error = first.error;
-  if (error && /Could not find the function|PGRST202|schema cache|idempotency/i.test(error.message)) {
+  if (
+    error &&
+    /Could not find the function|PGRST202|schema cache|idempotency/i.test(error.message)
+  ) {
     const retry = await supabase.rpc("generate_ticket", {
       _ci: "",
       _area_id: input.areaId,
@@ -134,7 +151,9 @@ export async function generateTicketLegacy(
 
   const { data: full, error: fetchError } = await supabase
     .from("tickets")
-    .select("id, code, status, preferential, created_at, area:areas(name), procedure:procedures(name)")
+    .select(
+      "id, code, status, preferential, created_at, area:areas(name), procedure:procedures(name)",
+    )
     .eq("id", ticket.id)
     .single();
   if (fetchError) throw new Error(fetchError.message);
@@ -184,8 +203,17 @@ export async function cancelTicketLegacyStaff(supabase: Db, userId: string, tick
   return { ok: true, code: formatTicketCodeLegacy(ticket.code as string) };
 }
 
-function resolveSpKind(sp: { kind?: string | null; name: string }): "standard" | "ruat" | "counter" | "cashier" {
-  if (sp.kind === "ruat" || sp.kind === "counter" || sp.kind === "cashier" || sp.kind === "standard") return sp.kind;
+function resolveSpKind(sp: {
+  kind?: string | null;
+  name: string;
+}): "standard" | "ruat" | "counter" | "cashier" {
+  if (
+    sp.kind === "ruat" ||
+    sp.kind === "counter" ||
+    sp.kind === "cashier" ||
+    sp.kind === "standard"
+  )
+    return sp.kind;
   const n = sp.name.toLowerCase();
   if (n.includes("ventanilla")) return "counter";
   if (n.includes("caja")) return "cashier";
@@ -368,11 +396,15 @@ export async function callNextForOperator(supabase: Db, userId: string, serviceP
     } as never)
     .eq("id", next.id)
     .eq("status", "waiting")
-    .select("*, area:areas(*), procedure:procedures(*), service_point:service_points!service_point_id(*)")
+    .select(
+      "*, area:areas(*), procedure:procedures(*), service_point:service_points!service_point_id(*)",
+    )
     .maybeSingle();
   if (error) {
     if (error.code === "23505") {
-      throw new Error("Ya tenés un turno en atención. Finalizalo o marcalo ausente antes de llamar al siguiente.");
+      throw new Error(
+        "Ya tenés un turno en atención. Finalizalo o marcalo ausente antes de llamar al siguiente.",
+      );
     }
     throw new Error(error.message);
   }
@@ -419,7 +451,8 @@ async function resolveRuatOrigin(supabase: Db, ticket: TicketOriginFields, userI
       originOp: ticket.origin_operator_id ?? ticket.operator_id ?? userId,
     };
   }
-  if (!ticket.service_point_id) return { originSp: null as string | null, originOp: null as string | null };
+  if (!ticket.service_point_id)
+    return { originSp: null as string | null, originOp: null as string | null };
   const { data: sp } = await supabase
     .from("service_points")
     .select("kind, name")
@@ -435,10 +468,7 @@ async function resolveRuatOrigin(supabase: Db, ticket: TicketOriginFields, userI
   };
 }
 
-function assertTicketOwned(
-  ticket: { status: string; operator_id: string | null },
-  userId: string,
-) {
+function assertTicketOwned(ticket: { status: string; operator_id: string | null }, userId: string) {
   if (ticket.status !== "calling" && ticket.status !== "in_service") {
     throw new Error("Solo se puede derivar un turno en atención");
   }
@@ -448,7 +478,11 @@ function assertTicketOwned(
 }
 
 export async function transferToCounterLegacy(supabase: Db, userId: string, ticketId: string) {
-  const { data: ticket, error: tErr } = await supabase.from("tickets").select("*").eq("id", ticketId).single();
+  const { data: ticket, error: tErr } = await supabase
+    .from("tickets")
+    .select("*")
+    .eq("id", ticketId)
+    .single();
   if (tErr || !ticket) throw new Error("Ticket no encontrado");
   assertTicketOwned(ticket, userId);
   const t = ticket as TicketOriginFields;
@@ -476,7 +510,11 @@ export async function transferToCounterLegacy(supabase: Db, userId: string, tick
 }
 
 export async function transferToCashierLegacy(supabase: Db, userId: string, ticketId: string) {
-  const { data: ticket, error: tErr } = await supabase.from("tickets").select("*").eq("id", ticketId).single();
+  const { data: ticket, error: tErr } = await supabase
+    .from("tickets")
+    .select("*")
+    .eq("id", ticketId)
+    .single();
   if (tErr || !ticket) throw new Error("Ticket no encontrado");
   assertTicketOwned(ticket, userId);
   const t = ticket as TicketOriginFields;
@@ -551,7 +589,10 @@ export async function listIdlePeerOperatorsLegacy(
   if (idle.length === 0) return [];
 
   const opIds = [...new Set(idle.map((p) => p.operator_id as string))];
-  const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", opIds);
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, full_name")
+    .in("id", opIds);
   const nameById = new Map((profiles ?? []).map((p) => [p.id, p.full_name?.trim() || ""]));
 
   return idle.map((p) => ({
@@ -568,7 +609,11 @@ export async function handoffTicketLegacy(
   ticketId: string,
   targetServicePointId: string,
 ) {
-  const { data: ticket, error: tErr } = await supabase.from("tickets").select("*").eq("id", ticketId).single();
+  const { data: ticket, error: tErr } = await supabase
+    .from("tickets")
+    .select("*")
+    .eq("id", ticketId)
+    .single();
   if (tErr || !ticket) throw new Error("Ticket no encontrado");
   if (ticket.status !== "calling" && ticket.status !== "in_service") {
     throw new Error("Solo se puede pasar un turno en atención");
@@ -631,7 +676,11 @@ export async function handoffTicketLegacy(
 }
 
 export async function returnToOriginLegacy(supabase: Db, userId: string, ticketId: string) {
-  const { data: ticket, error: tErr } = await supabase.from("tickets").select("*").eq("id", ticketId).single();
+  const { data: ticket, error: tErr } = await supabase
+    .from("tickets")
+    .select("*")
+    .eq("id", ticketId)
+    .single();
   if (tErr || !ticket) throw new Error("Ticket no encontrado");
   assertTicketOwned(ticket, userId);
   const originSp = (ticket as { origin_service_point_id?: string | null }).origin_service_point_id;
@@ -655,47 +704,74 @@ export async function returnToOriginLegacy(supabase: Db, userId: string, ticketI
   return updated;
 }
 
-export async function getOperatorState(supabase: Db, userId: string) {
+export async function getOperatorState(
+  supabase: Db,
+  userId: string,
+  opts?: { includeDayTickets?: boolean },
+) {
+  const includeDayTickets = opts?.includeDayTickets === true;
   const assigned = await findAssignedServicePoint(supabase, userId);
   const today = todayLaPaz();
   const spId = assigned?.id ?? null;
-  const kind = assigned ? resolveSpKind(assigned as { kind?: string | null; name: string }) : "standard";
+  const kind = assigned
+    ? resolveSpKind(assigned as { kind?: string | null; name: string })
+    : "standard";
 
   const activeSelect =
     "id, code, ci, status, preferential, origin_service_point_id, area:areas(name), procedure:procedures(name)";
   const recentSelect =
     "id, code, status, preferential, transfer_to, procedure:procedures(name), service_point:service_points!service_point_id(name)";
 
-  const [{ data: waitingRows }, { data: myCallingRows }, { data: recentRows }, { data: roleRows }, { data: userData }, { data: spProcRows }] =
-    await Promise.all([
-      spId
-        ? supabase
-            .from("tickets")
-            .select("id, status, transfer_to, origin_service_point_id, code, procedure_id")
-            .eq("day", today)
-            .eq("status", "waiting")
-        : Promise.resolve({ data: [] as { id: string; status: string; transfer_to: string | null; origin_service_point_id: string | null; code: string; procedure_id: string | null }[] }),
-      spId
-        ? supabase
-            .from("tickets")
-            .select(activeSelect)
-            .eq("day", today)
-            .eq("service_point_id", spId)
-            .eq("operator_id", userId)
-            .in("status", ["calling", "in_service"])
-            .limit(1)
-        : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-      supabase
-        .from("tickets")
-        .select(recentSelect)
-        .eq("day", today)
-        .order("created_at", { ascending: false }),
-      supabase.from("user_roles").select("role").eq("user_id", userId),
-      supabase.auth.getUser(),
-      spId
-        ? supabase.from("service_point_procedures").select("procedure_id").eq("service_point_id", spId)
-        : Promise.resolve({ data: [] as { procedure_id: string }[] }),
-    ]);
+  const [
+    { data: waitingRows },
+    { data: myCallingRows },
+    { data: recentRows },
+    { data: roleRows },
+    { data: userData },
+    { data: spProcRows },
+  ] = await Promise.all([
+    spId
+      ? supabase
+          .from("tickets")
+          .select("id, status, transfer_to, origin_service_point_id, code, procedure_id")
+          .eq("day", today)
+          .eq("status", "waiting")
+      : Promise.resolve({
+          data: [] as {
+            id: string;
+            status: string;
+            transfer_to: string | null;
+            origin_service_point_id: string | null;
+            code: string;
+            procedure_id: string | null;
+          }[],
+        }),
+    spId
+      ? supabase
+          .from("tickets")
+          .select(activeSelect)
+          .eq("day", today)
+          .eq("service_point_id", spId)
+          .eq("operator_id", userId)
+          .in("status", ["calling", "in_service"])
+          .limit(1)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    includeDayTickets
+      ? supabase
+          .from("tickets")
+          .select(recentSelect)
+          .eq("day", today)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: null }),
+    supabase.from("user_roles").select("role").eq("user_id", userId),
+    supabase.auth.getUser(),
+    spId
+      ? supabase
+          .from("service_point_procedures")
+          .select("procedure_id")
+          .eq("service_point_id", spId)
+      : Promise.resolve({ data: [] as { procedure_id: string }[] }),
+  ]);
 
   const waiting = waitingRows ?? [];
   const myCalling = (myCallingRows?.[0] ?? null) as {
@@ -718,8 +794,8 @@ export async function getOperatorState(supabase: Db, userId: string) {
       const mine = new Set((spProcRows ?? []).map((r) => r.procedure_id));
       queueCount = waiting.filter(
         (t) =>
-          t.transfer_to === "counter"
-          || (t.transfer_to == null && !!t.procedure_id && mine.has(t.procedure_id)),
+          t.transfer_to === "counter" ||
+          (t.transfer_to == null && !!t.procedure_id && mine.has(t.procedure_id)),
       ).length;
     } else if (kind === "cashier") {
       queueCount = waiting.filter(
@@ -790,15 +866,19 @@ export async function getOperatorState(supabase: Db, userId: string) {
           preferential: !!myCalling.preferential,
         }
       : null,
-    dayTickets: recent.map((t) => ({
-      id: t.id,
-      code: formatTicketCodeLegacy(t.code),
-      status: t.status,
-      preferential: !!(t as { preferential?: boolean | null }).preferential,
-      transfer_to: (t as { transfer_to?: string | null }).transfer_to ?? null,
-      procedure: (t as { procedure?: { name?: string } | null }).procedure?.name ?? "—",
-      service_point:
-        (t as { service_point?: { name?: string } | null }).service_point?.name ?? null,
-    })),
+    ...(includeDayTickets
+      ? {
+          dayTickets: recent.map((t) => ({
+            id: t.id,
+            code: formatTicketCodeLegacy(t.code),
+            status: t.status,
+            preferential: !!(t as { preferential?: boolean | null }).preferential,
+            transfer_to: (t as { transfer_to?: string | null }).transfer_to ?? null,
+            procedure: (t as { procedure?: { name?: string } | null }).procedure?.name ?? "—",
+            service_point:
+              (t as { service_point?: { name?: string } | null }).service_point?.name ?? null,
+          })),
+        }
+      : {}),
   };
 }

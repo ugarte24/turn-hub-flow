@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPublicDayTickets, type PublicDayTicket } from "@/lib/sigat-queries";
 import { TicketCodeView, ticketCodeMatches } from "@/lib/ticket-code";
+import { isPageVisible } from "@/lib/page-visible";
 
 export function DayQueue({
   highlightCode,
@@ -21,14 +22,18 @@ export function DayQueue({
   });
 
   useEffect(() => {
+    const refreshIfVisible = () => {
+      if (!isPageVisible()) return;
+      void qc.invalidateQueries({ queryKey: ["public_day_tickets"] });
+    };
     const ch = supabase
       .channel("public-day-tickets")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, () => {
-        qc.invalidateQueries({ queryKey: ["public_day_tickets"] });
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, refreshIfVisible)
       .subscribe();
+    document.addEventListener("visibilitychange", refreshIfVisible);
     return () => {
       supabase.removeChannel(ch);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
     };
   }, [qc]);
 
@@ -90,9 +95,11 @@ export function DayQueue({
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <span className={`font-ticket text-xl font-bold ${
-                    mine ? "text-primary" : t.preferential ? "text-sky-600" : "text-primary"
-                  }`}>
+                  <span
+                    className={`font-ticket text-xl font-bold ${
+                      mine ? "text-primary" : t.preferential ? "text-sky-600" : "text-primary"
+                    }`}
+                  >
                     <TicketCodeView code={t.code} />
                     {mine ? (
                       <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-primary">
@@ -107,7 +114,9 @@ export function DayQueue({
                   <QueueStatusPill s={t.status} transferTo={t.transfer_to} />
                 </div>
                 <p className="mt-1 text-sm font-medium leading-snug">{t.procedure?.name ?? "—"}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{t.service_point?.name ?? "Sin puesto"}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t.service_point?.name ?? "Sin puesto"}
+                </p>
               </div>
             );
           })
@@ -119,16 +128,32 @@ export function DayQueue({
 
 function QueueStatusPill({ s, transferTo }: { s: string; transferTo?: string | null }) {
   if (s === "waiting" && transferTo === "counter") {
-    return <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">A ventanilla</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">
+        A ventanilla
+      </span>
+    );
   }
   if (s === "waiting" && transferTo === "origin") {
-    return <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">Vuelve al origen</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">
+        Vuelve al origen
+      </span>
+    );
   }
   if (s === "waiting" && transferTo === "ruat") {
-    return <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">A RUAT / Jefe</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">
+        A RUAT / Jefe
+      </span>
+    );
   }
   if (s === "waiting" && transferTo === "cashier") {
-    return <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">A caja</span>;
+    return (
+      <span className="inline-flex shrink-0 rounded-full bg-warning/20 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">
+        A caja
+      </span>
+    );
   }
   const map: Record<string, { label: string; cls: string }> = {
     waiting: { label: "En espera", cls: "bg-muted text-foreground" },
@@ -139,5 +164,11 @@ function QueueStatusPill({ s, transferTo }: { s: string; transferTo?: string | n
     cancelled: { label: "Cancelado", cls: "bg-destructive/10 text-destructive" },
   };
   const m = map[s] ?? { label: s, cls: "bg-muted" };
-  return <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${m.cls}`}>{m.label}</span>;
+  return (
+    <span
+      className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${m.cls}`}
+    >
+      {m.label}
+    </span>
+  );
 }

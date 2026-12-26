@@ -3,18 +3,41 @@ import { useMemo, useEffect } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAdminDashboardTickets, fetchServicePoints, fetchTodayRatings } from "@/lib/sigat-queries";
+import {
+  fetchAdminDashboardTickets,
+  fetchServicePoints,
+  fetchTodayRatings,
+} from "@/lib/sigat-queries";
 import { resetDailyCounters } from "@/lib/sigat.functions";
-import { Ticket, Users2, Clock, CheckCircle2, UserX, TrendingUp, RotateCcw, Star } from "lucide-react";
+import {
+  Ticket,
+  Users2,
+  Clock,
+  CheckCircle2,
+  UserX,
+  TrendingUp,
+  RotateCcw,
+  Star,
+} from "lucide-react";
 import { toast } from "sonner";
 import { TicketCodeView } from "@/lib/ticket-code";
+import { isPageVisible } from "@/lib/page-visible";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({ meta: [{ title: "Dashboard — SIGAT" }] }),
   component: AdminDashboard,
 });
 
-type T = { id: string; status: string; procedure_id: string; service_point_id: string | null; started_at: string | null; finished_at: string | null; procedure?: { name: string } | null; service_point?: { name: string } | null };
+type T = {
+  id: string;
+  status: string;
+  procedure_id: string;
+  service_point_id: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  procedure?: { name: string } | null;
+  service_point?: { name: string } | null;
+};
 
 function AdminDashboard() {
   const qc = useQueryClient();
@@ -23,24 +46,41 @@ function AdminDashboard() {
     queryFn: fetchAdminDashboardTickets,
     staleTime: 30_000,
   });
-  const ratings = useQuery({ queryKey: ["today_ratings"], queryFn: fetchTodayRatings, staleTime: 60_000 });
-  const sps = useQuery({ queryKey: ["service_points"], queryFn: fetchServicePoints, staleTime: 60_000 });
+  const ratings = useQuery({
+    queryKey: ["today_ratings"],
+    queryFn: fetchTodayRatings,
+    staleTime: 60_000,
+  });
+  const sps = useQuery({
+    queryKey: ["service_points"],
+    queryFn: fetchServicePoints,
+    staleTime: 60_000,
+  });
   const resetFn = useServerFn(resetDailyCounters);
 
   useEffect(() => {
+    const refreshIfVisible = () => {
+      if (!isPageVisible()) return;
+      void qc.invalidateQueries({ queryKey: ["today_tickets"] });
+      void qc.invalidateQueries({ queryKey: ["today_ratings"] });
+    };
     const ch = supabase
       .channel("admin-tickets")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, () => {
-        qc.invalidateQueries({ queryKey: ["today_tickets"] });
-        qc.invalidateQueries({ queryKey: ["today_ratings"] });
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, refreshIfVisible)
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      supabase.removeChannel(ch);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [qc]);
 
   const reset = useMutation({
     mutationFn: async () => resetFn(),
-    onSuccess: () => { toast.success("Numeración reiniciada"); qc.invalidateQueries(); },
+    onSuccess: () => {
+      toast.success("Numeración reiniciada");
+      qc.invalidateQueries();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -49,17 +89,38 @@ function AdminDashboard() {
   const stats = useMemo(() => {
     const total = list.length;
     const waiting = list.filter((t) => t.status === "waiting").length;
-    const inService = list.filter((t) => t.status === "in_service" || t.status === "calling").length;
+    const inService = list.filter(
+      (t) => t.status === "in_service" || t.status === "calling",
+    ).length;
     const finished = list.filter((t) => t.status === "finished").length;
     const absent = list.filter((t) => t.status === "absent").length;
-    const finishedWithTime = list.filter((t) => t.status === "finished" && t.started_at && t.finished_at);
+    const finishedWithTime = list.filter(
+      (t) => t.status === "finished" && t.started_at && t.finished_at,
+    );
     const avgSec = finishedWithTime.length
-      ? Math.round(finishedWithTime.reduce((acc, t) => acc + (new Date(t.finished_at!).getTime() - new Date(t.started_at!).getTime()), 0) / finishedWithTime.length / 1000)
+      ? Math.round(
+          finishedWithTime.reduce(
+            (acc, t) =>
+              acc + (new Date(t.finished_at!).getTime() - new Date(t.started_at!).getTime()),
+            0,
+          ) /
+            finishedWithTime.length /
+            1000,
+        )
       : 0;
     const avgScore = ratingList.length
       ? ratingList.reduce((acc, r) => acc + r.score, 0) / ratingList.length
       : 0;
-    return { total, waiting, inService, finished, absent, avgSec, avgScore, ratingCount: ratingList.length };
+    return {
+      total,
+      waiting,
+      inService,
+      finished,
+      absent,
+      avgSec,
+      avgScore,
+      ratingCount: ratingList.length,
+    };
   }, [list, ratingList]);
 
   const byProc = useMemo(() => {
@@ -68,13 +129,16 @@ function AdminDashboard() {
       const k = t.procedure?.name ?? "—";
       m.set(k, (m.get(k) ?? 0) + 1);
     }
-    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return Array.from(m.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
   }, [list]);
 
   const spBusy = useMemo(() => {
     const m = new Map<string, string>();
     for (const t of list) {
-      if ((t.status === "calling" || t.status === "in_service") && t.service_point?.name) m.set(t.service_point.name, t.status);
+      if ((t.status === "calling" || t.status === "in_service") && t.service_point?.name)
+        m.set(t.service_point.name, t.status);
     }
     return m;
   }, [list]);
@@ -101,7 +165,12 @@ function AdminDashboard() {
         <StatCard icon={Users2} label="En atención" value={stats.inService} color="primary" />
         <StatCard icon={CheckCircle2} label="Finalizados" value={stats.finished} color="success" />
         <StatCard icon={UserX} label="Ausentes" value={stats.absent} color="destructive" />
-        <StatCard icon={TrendingUp} label="Prom. atención" value={stats.avgSec ? `${Math.floor(stats.avgSec / 60)}m ${stats.avgSec % 60}s` : "—"} color="primary" />
+        <StatCard
+          icon={TrendingUp}
+          label="Prom. atención"
+          value={stats.avgSec ? `${Math.floor(stats.avgSec / 60)}m ${stats.avgSec % 60}s` : "—"}
+          color="primary"
+        />
         <StatCard
           icon={Star}
           label="Satisfacción"
@@ -112,9 +181,13 @@ function AdminDashboard() {
 
       <div className="mt-6 grid gap-4 md:mt-8 md:gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-4 md:p-6">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">Trámites más solicitados</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">
+            Trámites más solicitados
+          </h2>
           <ul className="mt-4 space-y-2">
-            {byProc.length === 0 && <li className="text-sm text-muted-foreground">Sin datos aún</li>}
+            {byProc.length === 0 && (
+              <li className="text-sm text-muted-foreground">Sin datos aún</li>
+            )}
             {byProc.map(([name, count]) => {
               const max = byProc[0][1];
               return (
@@ -124,7 +197,10 @@ function AdminDashboard() {
                     <span className="shrink-0 tabular-nums text-muted-foreground">{count}</span>
                   </div>
                   <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full bg-gradient-primary" style={{ width: `${(count / max) * 100}%` }} />
+                    <div
+                      className="h-full bg-gradient-primary"
+                      style={{ width: `${(count / max) * 100}%` }}
+                    />
                   </div>
                 </li>
               );
@@ -133,16 +209,29 @@ function AdminDashboard() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 md:p-6">
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">Estado de puestos</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">
+            Estado de puestos
+          </h2>
           <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {(sps.data ?? []).map((sp) => {
               const busy = spBusy.get(sp.name);
               const state = !sp.active ? "Inactivo" : busy ? "Ocupado" : "Activo";
-              const cls = !sp.active ? "bg-muted text-muted-foreground" : busy ? "bg-warning/20 text-warning-foreground" : "bg-success/15 text-success";
+              const cls = !sp.active
+                ? "bg-muted text-muted-foreground"
+                : busy
+                  ? "bg-warning/20 text-warning-foreground"
+                  : "bg-success/15 text-success";
               return (
-                <li key={sp.id} className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+                <li
+                  key={sp.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border p-3"
+                >
                   <span className="min-w-0 truncate text-sm font-medium">{sp.name}</span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold md:text-xs ${cls}`}>{state}</span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold md:text-xs ${cls}`}
+                  >
+                    {state}
+                  </span>
                 </li>
               );
             })}
@@ -151,7 +240,9 @@ function AdminDashboard() {
 
         <div className="rounded-2xl border border-border bg-card p-4 md:p-6 lg:col-span-2">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">Calificaciones de hoy</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground md:text-sm">
+              Calificaciones de hoy
+            </h2>
             <p className="text-xs text-muted-foreground">
               {stats.ratingCount
                 ? `${stats.ratingCount} respuesta${stats.ratingCount === 1 ? "" : "s"} · promedio ${stats.avgScore.toFixed(1)} ★`
@@ -161,16 +252,23 @@ function AdminDashboard() {
           <ul className="mt-4 divide-y divide-border">
             {ratingList.length === 0 && (
               <li className="py-6 text-center text-sm text-muted-foreground">
-                Cuando un contribuyente finalice su turno, podrá calificar la atención desde el mismo dispositivo.
+                Cuando un contribuyente finalice su turno, podrá calificar la atención desde el
+                mismo dispositivo.
               </li>
             )}
             {ratingList.slice(0, 12).map((r) => (
               <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="font-ticket text-sm font-bold"><TicketCodeView code={r.ticket?.code} /></p>
+                  <p className="font-ticket text-sm font-bold">
+                    <TicketCodeView code={r.ticket?.code} />
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {r.ticket?.service_point?.name ?? "Sin puesto"} ·{" "}
-                    {new Date(r.created_at).toLocaleTimeString("es-BO", { hour: "2-digit", minute: "2-digit", hour12: false })}
+                    {new Date(r.created_at).toLocaleTimeString("es-BO", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: false,
+                    })}
                   </p>
                   {r.comment && <p className="mt-1 text-sm text-foreground/80">{r.comment}</p>}
                 </div>
@@ -191,7 +289,17 @@ function AdminDashboard() {
   );
 }
 
-function StatCard({ icon: Icon, label, value, color }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string | number; color: "primary" | "success" | "warning" | "destructive" }) {
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  color,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string | number;
+  color: "primary" | "success" | "warning" | "destructive";
+}) {
   const colors: Record<string, string> = {
     primary: "bg-gradient-primary text-primary-foreground",
     success: "bg-success text-success-foreground",
@@ -200,10 +308,14 @@ function StatCard({ icon: Icon, label, value, color }: { icon: React.ComponentTy
   };
   return (
     <div className="rounded-xl border border-border bg-card p-3 md:rounded-2xl md:p-5">
-      <div className={`flex h-8 w-8 items-center justify-center rounded-lg md:h-9 md:w-9 ${colors[color]}`}>
+      <div
+        className={`flex h-8 w-8 items-center justify-center rounded-lg md:h-9 md:w-9 ${colors[color]}`}
+      >
         <Icon className="h-3.5 w-3.5 md:h-4 md:w-4" />
       </div>
-      <p className="mt-2 text-[9px] uppercase tracking-widest text-muted-foreground md:mt-3 md:text-xs">{label}</p>
+      <p className="mt-2 text-[9px] uppercase tracking-widest text-muted-foreground md:mt-3 md:text-xs">
+        {label}
+      </p>
       <p className="mt-0.5 text-xl font-extrabold leading-none md:mt-1 md:text-2xl">{value}</p>
     </div>
   );
