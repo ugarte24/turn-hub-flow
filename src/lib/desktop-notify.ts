@@ -1,20 +1,16 @@
 /** Notificaciones del sistema + sonido (visibles en segundo plano). */
 
-import { isLegacyBrowser } from "@/lib/browser-compat";
-
 export type DesktopNotifyPermission = NotificationPermission | "unsupported";
 
 const SW_URL = "/notify-sw.js";
 
 export function getDesktopNotifyPermission(): DesktopNotifyPermission {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
-  if (isLegacyBrowser()) return "unsupported";
   return Notification.permission;
 }
 
 export async function ensureDesktopNotifyPermission(): Promise<DesktopNotifyPermission> {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
-  if (isLegacyBrowser()) return "unsupported";
   if (Notification.permission === "granted" || Notification.permission === "denied") {
     return Notification.permission;
   }
@@ -28,7 +24,6 @@ export async function ensureDesktopNotifyPermission(): Promise<DesktopNotifyPerm
 /** Registra el SW usado para mostrar toasts de Windows de forma más fiable. */
 export async function registerNotifyServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
-  if (isLegacyBrowser()) return null;
   try {
     return await navigator.serviceWorker.register(SW_URL, { scope: "/" });
   } catch {
@@ -38,7 +33,9 @@ export async function registerNotifyServiceWorker(): Promise<ServiceWorkerRegist
 
 function playNotifyBeep() {
   try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
     const now = ctx.currentTime;
@@ -70,10 +67,6 @@ export async function showDesktopNotify(opts: {
   withSound?: boolean;
 }): Promise<boolean> {
   if (typeof window === "undefined") return false;
-  if (isLegacyBrowser()) {
-    if (opts.withSound !== false) playNotifyBeep();
-    return false;
-  }
   if (opts.withSound !== false) playNotifyBeep();
 
   if (!("Notification" in window)) return false;
@@ -90,8 +83,8 @@ export async function showDesktopNotify(opts: {
   // Preferir Service Worker: en Chrome/Edge Windows muestra mejor el toast del sistema
   try {
     const reg =
-      (await navigator.serviceWorker?.getRegistration("/"))
-      ?? (await registerNotifyServiceWorker());
+      (await navigator.serviceWorker?.getRegistration("/")) ??
+      (await registerNotifyServiceWorker());
     if (reg) {
       await reg.showNotification(opts.title, options);
       return true;
@@ -103,7 +96,11 @@ export async function showDesktopNotify(opts: {
   try {
     const n = new Notification(opts.title, options);
     n.onclick = () => {
-      try { window.focus(); } catch { /* ignore */ }
+      try {
+        window.focus();
+      } catch {
+        /* ignore */
+      }
       n.close();
     };
     return true;

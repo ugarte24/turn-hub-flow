@@ -24,14 +24,14 @@ import { Route as AuthenticatedAdminServicePointsRouteImport } from './routes/_a
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
 import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as ApiLegacyCallNextRouteImport } from './routes/api/legacy/call-next'
+import { Route as ApiLegacyCancelTicketRouteImport } from './routes/api/legacy/cancel-ticket'
+import { Route as ApiLegacyCatalogRouteImport } from './routes/api/legacy/catalog'
+import { Route as ApiLegacyGenerateTicketRouteImport } from './routes/api/legacy/generate-ticket'
+import { Route as ApiLegacyHandoffRouteImport } from './routes/api/legacy/handoff'
 import { Route as ApiLegacyLoginRouteImport } from './routes/api/legacy/login'
 import { Route as ApiLegacyStateRouteImport } from './routes/api/legacy/state'
 import { Route as ApiLegacyTicketStatusRouteImport } from './routes/api/legacy/ticket-status'
-import { Route as ApiLegacyHandoffRouteImport } from './routes/api/legacy/handoff'
 import { Route as ApiLegacyTransferRouteImport } from './routes/api/legacy/transfer'
-import { Route as ApiLegacyCatalogRouteImport } from './routes/api/legacy/catalog'
-import { Route as ApiLegacyGenerateTicketRouteImport } from './routes/api/legacy/generate-ticket'
-import { Route as ApiLegacyCancelTicketRouteImport } from './routes/api/legacy/cancel-ticket'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -110,6 +110,26 @@ const ApiLegacyCallNextRoute = ApiLegacyCallNextRouteImport.update({
   path: '/api/legacy/call-next',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLegacyCancelTicketRoute = ApiLegacyCancelTicketRouteImport.update({
+  id: '/api/legacy/cancel-ticket',
+  path: '/api/legacy/cancel-ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLegacyCatalogRoute = ApiLegacyCatalogRouteImport.update({
+  id: '/api/legacy/catalog',
+  path: '/api/legacy/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLegacyGenerateTicketRoute = ApiLegacyGenerateTicketRouteImport.update({
+  id: '/api/legacy/generate-ticket',
+  path: '/api/legacy/generate-ticket',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLegacyHandoffRoute = ApiLegacyHandoffRouteImport.update({
+  id: '/api/legacy/handoff',
+  path: '/api/legacy/handoff',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLegacyLoginRoute = ApiLegacyLoginRouteImport.update({
   id: '/api/legacy/login',
   path: '/api/legacy/login',
@@ -125,29 +145,9 @@ const ApiLegacyTicketStatusRoute = ApiLegacyTicketStatusRouteImport.update({
   path: '/api/legacy/ticket-status',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiLegacyHandoffRoute = ApiLegacyHandoffRouteImport.update({
-  id: '/api/legacy/handoff',
-  path: '/api/legacy/handoff',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiLegacyTransferRoute = ApiLegacyTransferRouteImport.update({
   id: '/api/legacy/transfer',
   path: '/api/legacy/transfer',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiLegacyCatalogRoute = ApiLegacyCatalogRouteImport.update({
-  id: '/api/legacy/catalog',
-  path: '/api/legacy/catalog',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiLegacyGenerateTicketRoute = ApiLegacyGenerateTicketRouteImport.update({
-  id: '/api/legacy/generate-ticket',
-  path: '/api/legacy/generate-ticket',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiLegacyCancelTicketRoute = ApiLegacyCancelTicketRouteImport.update({
-  id: '/api/legacy/cancel-ticket',
-  path: '/api/legacy/cancel-ticket',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -165,14 +165,14 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/api/legacy/call-next': typeof ApiLegacyCallNextRoute
+  '/api/legacy/cancel-ticket': typeof ApiLegacyCancelTicketRoute
+  '/api/legacy/catalog': typeof ApiLegacyCatalogRoute
+  '/api/legacy/generate-ticket': typeof ApiLegacyGenerateTicketRoute
+  '/api/legacy/handoff': typeof ApiLegacyHandoffRoute
   '/api/legacy/login': typeof ApiLegacyLoginRoute
   '/api/legacy/state': typeof ApiLegacyStateRoute
   '/api/legacy/ticket-status': typeof ApiLegacyTicketStatusRoute
-  '/api/legacy/handoff': typeof ApiLegacyHandoffRoute
   '/api/legacy/transfer': typeof ApiLegacyTransferRoute
-  '/api/legacy/catalog': typeof ApiLegacyCatalogRoute
-  '/api/legacy/generate-ticket': typeof ApiLegacyGenerateTicketRoute
-  '/api/legacy/cancel-ticket': typeof ApiLegacyCancelTicketRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
 }
 export interface FileRoutesByTo {
@@ -188,14 +188,14 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/api/legacy/call-next': typeof ApiLegacyCallNextRoute
+  '/api/legacy/cancel-ticket': typeof ApiLegacyCancelTicketRoute
+  '/api/legacy/catalog': typeof ApiLegacyCatalogRoute
+  '/api/legacy/generate-ticket': typeof ApiLegacyGenerateTicketRoute
+  '/api/legacy/handoff': typeof ApiLegacyHandoffRoute
   '/api/legacy/login': typeof ApiLegacyLoginRoute
   '/api/legacy/state': typeof ApiLegacyStateRoute
   '/api/legacy/ticket-status': typeof ApiLegacyTicketStatusRoute
-  '/api/legacy/handoff': typeof ApiLegacyHandoffRoute
   '/api/legacy/transfer': typeof ApiLegacyTransferRoute
-  '/api/legacy/catalog': typeof ApiLegacyCatalogRoute
-  '/api/legacy/generate-ticket': typeof ApiLegacyGenerateTicketRoute
-  '/api/legacy/cancel-ticket': typeof ApiLegacyCancelTicketRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
 }
 export interface FileRoutesById {
@@ -214,14 +214,14 @@ export interface FileRoutesById {
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/api/legacy/call-next': typeof ApiLegacyCallNextRoute
+  '/api/legacy/cancel-ticket': typeof ApiLegacyCancelTicketRoute
+  '/api/legacy/catalog': typeof ApiLegacyCatalogRoute
+  '/api/legacy/generate-ticket': typeof ApiLegacyGenerateTicketRoute
+  '/api/legacy/handoff': typeof ApiLegacyHandoffRoute
   '/api/legacy/login': typeof ApiLegacyLoginRoute
   '/api/legacy/state': typeof ApiLegacyStateRoute
   '/api/legacy/ticket-status': typeof ApiLegacyTicketStatusRoute
-  '/api/legacy/handoff': typeof ApiLegacyHandoffRoute
   '/api/legacy/transfer': typeof ApiLegacyTransferRoute
-  '/api/legacy/catalog': typeof ApiLegacyCatalogRoute
-  '/api/legacy/generate-ticket': typeof ApiLegacyGenerateTicketRoute
-  '/api/legacy/cancel-ticket': typeof ApiLegacyCancelTicketRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
 }
 export interface FileRouteTypes {
@@ -240,14 +240,14 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/api/legacy/call-next'
+    | '/api/legacy/cancel-ticket'
+    | '/api/legacy/catalog'
+    | '/api/legacy/generate-ticket'
+    | '/api/legacy/handoff'
     | '/api/legacy/login'
     | '/api/legacy/state'
     | '/api/legacy/ticket-status'
-    | '/api/legacy/handoff'
     | '/api/legacy/transfer'
-    | '/api/legacy/catalog'
-    | '/api/legacy/generate-ticket'
-    | '/api/legacy/cancel-ticket'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -263,14 +263,14 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/users'
     | '/api/legacy/call-next'
+    | '/api/legacy/cancel-ticket'
+    | '/api/legacy/catalog'
+    | '/api/legacy/generate-ticket'
+    | '/api/legacy/handoff'
     | '/api/legacy/login'
     | '/api/legacy/state'
     | '/api/legacy/ticket-status'
-    | '/api/legacy/handoff'
     | '/api/legacy/transfer'
-    | '/api/legacy/catalog'
-    | '/api/legacy/generate-ticket'
-    | '/api/legacy/cancel-ticket'
     | '/admin'
   id:
     | '__root__'
@@ -288,14 +288,14 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/users'
     | '/api/legacy/call-next'
+    | '/api/legacy/cancel-ticket'
+    | '/api/legacy/catalog'
+    | '/api/legacy/generate-ticket'
+    | '/api/legacy/handoff'
     | '/api/legacy/login'
     | '/api/legacy/state'
     | '/api/legacy/ticket-status'
-    | '/api/legacy/handoff'
     | '/api/legacy/transfer'
-    | '/api/legacy/catalog'
-    | '/api/legacy/generate-ticket'
-    | '/api/legacy/cancel-ticket'
     | '/_authenticated/admin/'
   fileRoutesById: FileRoutesById
 }
@@ -307,14 +307,14 @@ export interface RootRouteChildren {
   StaffRoute: typeof StaffRoute
   TicketRoute: typeof TicketRoute
   ApiLegacyCallNextRoute: typeof ApiLegacyCallNextRoute
+  ApiLegacyCancelTicketRoute: typeof ApiLegacyCancelTicketRoute
+  ApiLegacyCatalogRoute: typeof ApiLegacyCatalogRoute
+  ApiLegacyGenerateTicketRoute: typeof ApiLegacyGenerateTicketRoute
+  ApiLegacyHandoffRoute: typeof ApiLegacyHandoffRoute
   ApiLegacyLoginRoute: typeof ApiLegacyLoginRoute
   ApiLegacyStateRoute: typeof ApiLegacyStateRoute
   ApiLegacyTicketStatusRoute: typeof ApiLegacyTicketStatusRoute
-  ApiLegacyHandoffRoute: typeof ApiLegacyHandoffRoute
   ApiLegacyTransferRoute: typeof ApiLegacyTransferRoute
-  ApiLegacyCatalogRoute: typeof ApiLegacyCatalogRoute
-  ApiLegacyGenerateTicketRoute: typeof ApiLegacyGenerateTicketRoute
-  ApiLegacyCancelTicketRoute: typeof ApiLegacyCancelTicketRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -424,6 +424,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLegacyCallNextRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/legacy/cancel-ticket': {
+      id: '/api/legacy/cancel-ticket'
+      path: '/api/legacy/cancel-ticket'
+      fullPath: '/api/legacy/cancel-ticket'
+      preLoaderRoute: typeof ApiLegacyCancelTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/legacy/catalog': {
+      id: '/api/legacy/catalog'
+      path: '/api/legacy/catalog'
+      fullPath: '/api/legacy/catalog'
+      preLoaderRoute: typeof ApiLegacyCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/legacy/generate-ticket': {
+      id: '/api/legacy/generate-ticket'
+      path: '/api/legacy/generate-ticket'
+      fullPath: '/api/legacy/generate-ticket'
+      preLoaderRoute: typeof ApiLegacyGenerateTicketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/legacy/handoff': {
+      id: '/api/legacy/handoff'
+      path: '/api/legacy/handoff'
+      fullPath: '/api/legacy/handoff'
+      preLoaderRoute: typeof ApiLegacyHandoffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/legacy/login': {
       id: '/api/legacy/login'
       path: '/api/legacy/login'
@@ -445,39 +473,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLegacyTicketStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/legacy/handoff': {
-      id: '/api/legacy/handoff'
-      path: '/api/legacy/handoff'
-      fullPath: '/api/legacy/handoff'
-      preLoaderRoute: typeof ApiLegacyHandoffRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/legacy/transfer': {
       id: '/api/legacy/transfer'
       path: '/api/legacy/transfer'
       fullPath: '/api/legacy/transfer'
       preLoaderRoute: typeof ApiLegacyTransferRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/legacy/catalog': {
-      id: '/api/legacy/catalog'
-      path: '/api/legacy/catalog'
-      fullPath: '/api/legacy/catalog'
-      preLoaderRoute: typeof ApiLegacyCatalogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/legacy/generate-ticket': {
-      id: '/api/legacy/generate-ticket'
-      path: '/api/legacy/generate-ticket'
-      fullPath: '/api/legacy/generate-ticket'
-      preLoaderRoute: typeof ApiLegacyGenerateTicketRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/legacy/cancel-ticket': {
-      id: '/api/legacy/cancel-ticket'
-      path: '/api/legacy/cancel-ticket'
-      fullPath: '/api/legacy/cancel-ticket'
-      preLoaderRoute: typeof ApiLegacyCancelTicketRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -525,15 +525,25 @@ const rootRouteChildren: RootRouteChildren = {
   StaffRoute: StaffRoute,
   TicketRoute: TicketRoute,
   ApiLegacyCallNextRoute: ApiLegacyCallNextRoute,
+  ApiLegacyCancelTicketRoute: ApiLegacyCancelTicketRoute,
+  ApiLegacyCatalogRoute: ApiLegacyCatalogRoute,
+  ApiLegacyGenerateTicketRoute: ApiLegacyGenerateTicketRoute,
+  ApiLegacyHandoffRoute: ApiLegacyHandoffRoute,
   ApiLegacyLoginRoute: ApiLegacyLoginRoute,
   ApiLegacyStateRoute: ApiLegacyStateRoute,
   ApiLegacyTicketStatusRoute: ApiLegacyTicketStatusRoute,
-  ApiLegacyHandoffRoute: ApiLegacyHandoffRoute,
   ApiLegacyTransferRoute: ApiLegacyTransferRoute,
-  ApiLegacyCatalogRoute: ApiLegacyCatalogRoute,
-  ApiLegacyGenerateTicketRoute: ApiLegacyGenerateTicketRoute,
-  ApiLegacyCancelTicketRoute: ApiLegacyCancelTicketRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

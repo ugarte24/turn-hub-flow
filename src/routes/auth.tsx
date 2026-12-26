@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
-import { authErrorMessage, isLegacyBrowser, shouldUseLegacyPanel } from "@/lib/browser-compat";
+import { authErrorMessage, isLegacyBrowser } from "@/lib/browser-compat";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [{ title: "Ingresar — SIGAT" }] }),
@@ -28,10 +28,6 @@ function AuthPage() {
   }
 
   useEffect(() => {
-    if (shouldUseLegacyPanel()) {
-      window.location.replace("/legacy/index.html");
-      return;
-    }
     setLegacy(isLegacyBrowser());
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) void goHome(data.session.user.id);
@@ -63,24 +59,27 @@ function AuthPage() {
   return (
     <div className="flex min-h-screen min-h-dvh items-center justify-center bg-gradient-hero p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
       <div className="w-full max-w-md">
-        <Link to="/staff" className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm text-white/80 hover:text-white sm:mb-6">
+        <Link
+          to="/staff"
+          className="mb-5 inline-flex min-h-10 items-center gap-2 text-sm text-white/80 hover:text-white sm:mb-6"
+        >
           <ArrowLeft className="h-4 w-4" /> Volver a funcionarios
         </Link>
         {legacy && (
           <div className="mb-4 rounded-2xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm">
-            <p className="font-semibold">Navegador antiguo detectado (p. ej. Windows 7)</p>
+            <p className="font-semibold">Internet Explorer no es compatible</p>
             <p className="mt-1 leading-relaxed">
-              Detectamos Windows 7 / navegador viejo. Si no te redirigió solo, abrí{" "}
-              <a href="/legacy/index.html" className="font-semibold underline">
-                el panel simple
-              </a>
-              . En celular se usa la versión moderna.
+              Usá Chrome. En Windows 7, Chrome 109 puede abrir el operador moderno.
             </p>
           </div>
         )}
         <div className="rounded-3xl border border-white/10 bg-card p-6 shadow-elegant sm:p-8">
           <div className="flex items-center gap-3">
-            <img src="/sigat-icon.png" alt="SIGAT" className="h-11 w-11 rounded-xl shadow-elegant" />
+            <img
+              src="/sigat-icon.png"
+              alt="SIGAT"
+              className="h-11 w-11 rounded-xl shadow-elegant"
+            />
             <div>
               <h1 className="text-xl font-bold">Acceso funcionarios</h1>
               <p className="text-sm text-muted-foreground">SIGAT — Panel interno</p>
@@ -90,16 +89,22 @@ function AuthPage() {
             <div>
               <label className="block text-sm font-medium">Correo</label>
               <input
-                type="email" required autoComplete="email"
-                value={email} onChange={(e) => setEmail(e.target.value)}
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
               />
             </div>
             <div>
               <label className="block text-sm font-medium">Contraseña</label>
               <input
-                type="password" required autoComplete="current-password"
-                value={password} onChange={(e) => setPassword(e.target.value)}
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2.5 outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
               />
             </div>

@@ -1,10 +1,26 @@
-import { createFileRoute, Outlet, redirect, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  Link,
+  useNavigate,
+  useRouterState,
+} from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { LogOut, LayoutDashboard, Users, Building2, ListChecks, Radio, Settings2, Menu, TicketPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  LogOut,
+  LayoutDashboard,
+  Users,
+  Building2,
+  ListChecks,
+  Radio,
+  Settings2,
+  Menu,
+  TicketPlus,
+} from "lucide-react";
+import { useState } from "react";
 import { APP_VERSION_LABEL } from "@/lib/version";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { shouldUseLegacyPanel } from "@/lib/browser-compat";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -33,12 +49,6 @@ function AuthLayout() {
   const isHost = roles.includes("host");
   const isOperator = roles.includes("operator");
 
-  useEffect(() => {
-    if (shouldUseLegacyPanel()) {
-      window.location.replace("/legacy/index.html");
-    }
-  }, []);
-
   async function signOut() {
     setMenuOpen(false);
     await supabase.auth.signOut();
@@ -46,8 +56,12 @@ function AuthLayout() {
   }
 
   const nav = [
-    ...(isOperator || isAdmin || roles.length === 0 ? [{ to: "/operator", label: "Mi puesto", icon: Radio }] : []),
-    ...(isHost || isAdmin || isOperator ? [{ to: "/host", label: "Sacar turnos", icon: TicketPlus }] : []),
+    ...(isOperator || isAdmin || roles.length === 0
+      ? [{ to: "/operator", label: "Mi puesto", icon: Radio }]
+      : []),
+    ...(isHost || isAdmin || isOperator
+      ? [{ to: "/host", label: "Sacar turnos", icon: TicketPlus }]
+      : []),
     ...(isAdmin
       ? [
           { to: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -92,9 +106,15 @@ function AuthLayout() {
       <aside className="hidden w-64 shrink-0 flex-col overflow-y-auto bg-sidebar text-sidebar-foreground md:flex">
         <div className="px-6 py-6">
           <div className="flex items-center gap-3">
-            <img src="/sigat-icon.png" alt="SIGAT" className="h-11 w-11 rounded-xl shadow-elegant" />
+            <img
+              src="/sigat-icon.png"
+              alt="SIGAT"
+              className="h-11 w-11 rounded-xl shadow-elegant"
+            />
             <div>
-              <p className="text-xs uppercase tracking-widest text-sidebar-foreground/60">Jefatura</p>
+              <p className="text-xs uppercase tracking-widest text-sidebar-foreground/60">
+                Jefatura
+              </p>
               <h1 className="text-2xl font-extrabold text-primary-glow">SIGAT</h1>
               <p className="text-xs text-sidebar-foreground/50">{APP_VERSION_LABEL}</p>
             </div>
@@ -103,7 +123,10 @@ function AuthLayout() {
         <NavLinks />
         <div className="border-t border-sidebar-border p-4">
           <p className="truncate text-xs text-sidebar-foreground/70">{user.email}</p>
-          <button onClick={signOut} className="mt-2 inline-flex items-center gap-2 text-sm text-sidebar-foreground/90 hover:text-white">
+          <button
+            onClick={signOut}
+            className="mt-2 inline-flex items-center gap-2 text-sm text-sidebar-foreground/90 hover:text-white"
+          >
             <LogOut className="h-4 w-4" /> Cerrar sesión
           </button>
         </div>
@@ -122,12 +145,17 @@ function AuthLayout() {
                   <Menu className="h-5 w-5" />
                 </button>
               </SheetTrigger>
-              <SheetContent side="left" className="flex w-[min(100%,20rem)] flex-col bg-sidebar p-0 text-sidebar-foreground">
+              <SheetContent
+                side="left"
+                className="flex w-[min(100%,20rem)] flex-col bg-sidebar p-0 text-sidebar-foreground"
+              >
                 <SheetHeader className="border-b border-sidebar-border px-6 py-5 text-left">
                   <div className="flex items-center gap-3">
                     <img src="/sigat-icon.png" alt="SIGAT" className="h-10 w-10 rounded-xl" />
                     <div>
-                      <SheetTitle className="text-2xl font-extrabold text-primary-glow">SIGAT</SheetTitle>
+                      <SheetTitle className="text-2xl font-extrabold text-primary-glow">
+                        SIGAT
+                      </SheetTitle>
                       <p className="text-xs text-sidebar-foreground/50">{APP_VERSION_LABEL}</p>
                     </div>
                   </div>
@@ -151,7 +179,9 @@ function AuthLayout() {
               SIGAT
             </span>
           </div>
-          <button onClick={signOut} className="text-sm text-muted-foreground">Salir</button>
+          <button onClick={signOut} className="text-sm text-muted-foreground">
+            Salir
+          </button>
         </header>
         <main className="min-h-0 flex-1 overflow-auto">
           <Outlet />

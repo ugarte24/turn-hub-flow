@@ -44,12 +44,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold">Ocurrió un error</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Intenta recargar la página.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Intenta recargar la página.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => { router.invalidate(); reset(); }}
+            onClick={() => {
+              router.invalidate();
+              reset();
+            }}
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             Reintentar
@@ -72,9 +73,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "SIGAT — Gestión de Atención por Turnos" },
-      { name: "description", content: "Sistema Integral de Gestión de Atención por Turnos para la Jefatura de Recaudaciones." },
+      {
+        name: "description",
+        content:
+          "Sistema Integral de Gestión de Atención por Turnos para la Jefatura de Recaudaciones.",
+      },
       { property: "og:title", content: "SIGAT — Gestión de Atención por Turnos" },
-      { property: "og:description", content: "Organiza la atención de contribuyentes por turnos, áreas y puestos de atención." },
+      {
+        property: "og:description",
+        content: "Organiza la atención de contribuyentes por turnos, áreas y puestos de atención.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/sigat-icon.png" },
       { name: "twitter:card", content: "summary" },
@@ -84,7 +92,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=IBM+Plex+Mono:wght@500;700&family=Roboto+Slab:wght@700;800;900&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=IBM+Plex+Mono:wght@500;700&family=Roboto+Slab:wght@700;800;900&display=swap",
+      },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "icon", href: "/favicon.ico", sizes: "any" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
@@ -99,7 +110,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
-      <head><HeadContent /></head>
+      <head>
+        <script src="/win7-polyfill.js" />
+        <HeadContent />
+      </head>
       <body>
         {children}
         <Scripts />
