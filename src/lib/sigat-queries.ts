@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { todayLaPaz } from "@/lib/date";
+import { isMissingCashierQueuedAt } from "@/lib/cashier-queue";
 
 export type Area = { id: string; code: string; name: string; active: boolean; sort_order: number };
 export type Procedure = { id: string; area_id: string; name: string; active: boolean; sort_order: number };
@@ -84,6 +85,15 @@ export async function fetchPublicDayTickets() {
 /** Pantalla TV: solo estados visibles y columnas mínimas (menos egress). */
 export async function fetchDisplayTickets() {
   const today = todayLaPaz();
+  const first = await supabase
+    .from("tickets")
+    .select(
+      "id, code, status, called_at, created_at, cashier_queued_at, preferential, service_point:service_points!service_point_id(name)",
+    )
+    .eq("day", today)
+    .in("status", ["waiting", "calling", "in_service"])
+    .order("created_at", { ascending: false });
+  if (!isMissingCashierQueuedAt(first.error)) return first.data ?? [];
   const { data } = await supabase
     .from("tickets")
     .select(

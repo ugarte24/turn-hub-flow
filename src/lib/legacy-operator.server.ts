@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseUrlAndAnon } from "@/integrations/supabase/env";
 import { todayLaPaz } from "@/lib/date";
+import { pickNextCashierTicket } from "@/lib/cashier-queue";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 type Db = SupabaseClient<Database>;
@@ -337,30 +338,7 @@ export async function callNextForOperator(supabase: Db, userId: string, serviceP
   }
 
   if (!next && kind === "cashier") {
-    const { data: transferred } = await supabase
-      .from("tickets")
-      .select("id, preferential, created_at")
-      .eq("status", "waiting")
-      .eq("day", today)
-      .eq("transfer_to", "cashier");
-    let direct: { id: string; preferential?: boolean | null; created_at: string }[] = [];
-    if (procIds.length > 0) {
-      const { data } = await supabase
-        .from("tickets")
-        .select("id, preferential, created_at")
-        .eq("status", "waiting")
-        .eq("day", today)
-        .in("procedure_id", procIds)
-        .is("transfer_to", null);
-      direct = data ?? [];
-    }
-    const merged = [...(transferred ?? []), ...direct].sort((a, b) => {
-      const ap = a.preferential ? 1 : 0;
-      const bp = b.preferential ? 1 : 0;
-      if (bp !== ap) return bp - ap;
-      return String(a.created_at).localeCompare(String(b.created_at));
-    });
-    next = merged[0] ? { id: merged[0].id } : null;
+    next = await pickNextCashierTicket(supabase, today, procIds);
     if (!next) return null;
   }
 

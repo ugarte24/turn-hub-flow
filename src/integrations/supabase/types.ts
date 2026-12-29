@@ -237,6 +237,7 @@ export type Database = {
         Row: {
           area_id: string
           called_at: string | null
+          cashier_queued_at: string | null
           ci: string
           code: string
           created_at: string
@@ -259,6 +260,7 @@ export type Database = {
         Insert: {
           area_id: string
           called_at?: string | null
+          cashier_queued_at?: string | null
           ci: string
           code: string
           created_at?: string
@@ -281,6 +283,7 @@ export type Database = {
         Update: {
           area_id?: string
           called_at?: string | null
+          cashier_queued_at?: string | null
           ci?: string
           code?: string
           created_at?: string

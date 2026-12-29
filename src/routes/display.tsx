@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchDisplayTickets } from "@/lib/sigat-queries";
+import { compareQueueArrival } from "@/lib/cashier-queue";
 import { speakTicketCode, TicketCodeView } from "@/lib/ticket-code";
 import {
   speakTvUtterance,
@@ -23,6 +24,7 @@ type TicketRow = {
   status: string;
   called_at: string | null;
   created_at?: string;
+  cashier_queued_at?: string | null;
   preferential?: boolean;
   area?: { name: string } | null;
   procedure?: { name: string } | null;
@@ -420,12 +422,7 @@ function DisplayPage() {
   const waiting = tickets
     .filter((t) => t.status === "waiting")
     .slice()
-    .sort((a, b) => {
-      const ap = a.preferential ? 1 : 0;
-      const bp = b.preferential ? 1 : 0;
-      if (bp !== ap) return bp - ap;
-      return (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.code.localeCompare(b.code);
-    });
+    .sort((a, b) => compareQueueArrival(a, b) || a.code.localeCompare(b.code));
   // Preferentes primero; mostrar los próximos en cola
   const upcoming = waiting.slice(0, 23);
   const moreWaiting = Math.max(0, waiting.length - upcoming.length);
