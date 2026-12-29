@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchDisplayTickets } from "@/lib/sigat-queries";
-import { compareQueueArrival } from "@/lib/cashier-queue";
+import { compareQueueArrival } from "@/lib/transfer-queue";
 import { speakTicketCode, TicketCodeView } from "@/lib/ticket-code";
 import {
   speakTvUtterance,
@@ -25,6 +25,7 @@ type TicketRow = {
   called_at: string | null;
   created_at?: string;
   cashier_queued_at?: string | null;
+  counter_queued_at?: string | null;
   preferential?: boolean;
   area?: { name: string } | null;
   procedure?: { name: string } | null;

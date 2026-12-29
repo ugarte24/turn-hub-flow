@@ -240,6 +240,7 @@ export type Database = {
           cashier_queued_at: string | null
           ci: string
           code: string
+          counter_queued_at: string | null
           created_at: string
           created_by: string | null
           day: string
@@ -263,6 +264,7 @@ export type Database = {
           cashier_queued_at?: string | null
           ci: string
           code: string
+          counter_queued_at?: string | null
           created_at?: string
           created_by?: string | null
           day?: string
@@ -286,6 +288,7 @@ export type Database = {
           cashier_queued_at?: string | null
           ci?: string
           code?: string
+          counter_queued_at?: string | null
           created_at?: string
           created_by?: string | null
           day?: string
